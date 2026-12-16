@@ -31,7 +31,7 @@
 
 1. **Клонируйте репозиторий и перейдите в папку проекта:**
    ```bash
-   git clone <url-вашего-репозитория> logmoney
+   git clone https://github.com/izenirk/LogMoney.git logmoney
    cd logmoney
    ```
 
