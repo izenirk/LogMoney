@@ -3,21 +3,31 @@
 
         <!-- Верхняя панель управления: Периоды + Кнопки действий -->
         <div class="flex items-center justify-between mb-8">
-            <!-- Переключатель периода -->
-            <div class="inline-flex rounded-xl bg-white dark:bg-zinc-900 p-1 border border-gray-200 dark:border-zinc-800">
-                <a href="{{ route('dashboard', ['period' => 'week']) }}"
-                    class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'week' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
-                    Неделя
-                </a>
-                <a href="{{ route('dashboard', ['period' => 'month']) }}"
-                    class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'month' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
-                    Месяц
-                </a>
-                <a href="{{ route('dashboard', ['period' => 'year']) }}"
-                    class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'year' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
-                    Год
-                </a>
+                        <!-- Переключатель периода + Выбор конкретного месяца -->
+            <div class="flex items-center gap-3">
+                <div class="inline-flex rounded-xl bg-white dark:bg-zinc-900 p-1 border border-gray-200 dark:border-zinc-800">
+                    <a href="{{ route('dashboard', ['period' => 'week']) }}" 
+                       class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'week' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
+                        Неделя
+                    </a>
+                    <a href="{{ route('dashboard', ['period' => 'month']) }}" 
+                       class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'month' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
+                        Текущий месяц
+                    </a>
+                    <a href="{{ route('dashboard', ['period' => 'year']) }}" 
+                       class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $period === 'year' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white' }}">
+                        Год
+                    </a>
+                </div>
+
+                <!-- Выбор любого месяца -->
+                <form method="GET" action="{{ route('dashboard') }}" class="flex items-center">
+                    <input type="hidden" name="period" value="custom_month">
+                    <input type="month" name="month" value="{{ $selectedMonth }}" onchange="this.form.submit()"
+                           class="rounded-xl bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-sm py-2 px-3 dark:[color-scheme:dark] cursor-pointer {{ $period === 'custom_month' ? 'ring-2 ring-blue-600' : '' }}">
+                </form>
             </div>
+
 
             <!-- Кнопки быстрого создания -->
             <div class="flex items-center gap-3">
@@ -58,7 +68,7 @@
                 <!-- Инфографика расходов -->
                 <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-lg font-semibold mb-4">Структура расходов</h2>
-                    @if($chartData->isEmpty())
+                    @if($chartValues->isEmpty())
                     <div class="h-64 flex items-center justify-center text-gray-400 dark:text-zinc-500 text-sm">
                         Нет расходов за выбранный период для построения графика
                     </div>
@@ -166,6 +176,32 @@
                     @endif
                 </div>
 
+                <!-- Все категории -->
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
+                    <h2 class="text-lg font-semibold mb-4">Мои категории</h2>
+                    @if($categories->isEmpty())
+                    <p class="text-sm text-gray-400 dark:text-zinc-500">Категорий пока нет.</p>
+                    @else
+                    <div class="flex flex-wrap gap-2 w-full">
+                        @foreach($categories as $cat)
+                        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-xs">
+                            <span class="w-2.5 h-2.5 rounded-full" style="background-color: {{ $cat->color }}"></span>
+                            <span class="font-medium">{{ $cat->name }}</span>
+                            <span class="text-gray-400">({{ $cat->type === 'income' ? '+' : '-' }})</span>
+
+                            <form method="POST" action="{{ route('categories.destroy', $cat) }}"
+                                onsubmit="return confirm('Удалить категорию «{{ $cat->name }}»? Все операции в ней также удалятся.')"
+                                class="inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-gray-400 hover:text-rose-500 ml-1 font-bold">✕</button>
+                            </form>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+                </div>
+
             </div>
         </div>
 
@@ -173,7 +209,9 @@
         <div x-show="modalTransaction" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
             <div @click.away="modalTransaction = false" class="bg-white dark:bg-zinc-900 w-full max-w-md p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Новая операция</h3>
-                <form method="POST" action="{{ route('transactions.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('transactions.store') }}"
+                    onsubmit="if(this.dataset.submitted) return false; this.dataset.submitted = 'true'; this.querySelector('button[type=submit]').disabled = true;"
+                    class="space-y-4">
                     @csrf
                     <div>
                         <label class="block text-xs font-medium mb-1">Счет</label>
@@ -197,8 +235,34 @@
                             <input type="number" step="0.01" name="amount" required placeholder="1500" class="w-full rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium mb-1">Дата</label>
-                            <input type="date" name="date" value="{{ date('Y-m-d') }}" required class="w-full rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm">
+
+                            <div x-data="{ 
+                                selectedDate: '{{ date('Y-m-d') }}',
+                                setDaysAgo(days) {
+                                    const d = new Date();
+                                    d.setDate(d.getDate() - days);
+                                    // Корректируем часовой пояс, чтобы дата не сдвигалась
+                                    const offset = d.getTimezoneOffset() * 60000;
+                                    this.selectedDate = new Date(d.getTime() - offset).toISOString().split('T')[0];
+                                }
+                            }">
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400">Дата</label>
+                                    <div class="flex gap-1.5">
+                                        <button type="button" @click="setDaysAgo(0)"
+                                            class="px-2 py-0.5 text-[11px] rounded bg-gray-100 dark:bg-zinc-800 hover:bg-blue-600 hover:text-white transition">
+                                            Сегодня
+                                        </button>
+                                        <button type="button" @click="setDaysAgo(1)"
+                                            class="px-2 py-0.5 text-[11px] rounded bg-gray-100 dark:bg-zinc-800 hover:bg-blue-600 hover:text-white transition">
+                                            Вчера
+                                        </button>
+                                    </div>
+                                </div>
+                                <input type="date" name="date" x-model="selectedDate" max="{{ date('Y-m-d') }}" required
+                                    class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm dark:[color-scheme:dark]">
+                            </div>
+
                         </div>
                     </div>
                     <div>
@@ -245,72 +309,72 @@
         <div x-show="modalCategory" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
             <div @click.away="modalCategory = false" class="bg-white dark:bg-zinc-900 w-full max-w-md p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Новая категория</h3>
-                <form method="POST" action="{{ route('categories.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('categories.store') }}" x-data="{ catType: 'expense' }" class="space-y-4">
                     @csrf
                     <div>
-                        <label class="block text-xs font-medium mb-1">Название</label>
-                        <input type="text" name="name" required placeholder="Например: Продукты или Зарплата" class="w-full rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Название</label>
+                        <input type="text" name="name" required placeholder="Продукты, Зарплата, Транспорт..." class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium mb-1">Тип</label>
-                            <select name="type" required class="w-full rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm">
+                            <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Тип</label>
+                            <select name="type" x-model="catType" required class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                                 <option value="expense">Расход</option>
                                 <option value="income">Доход</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium mb-1">Цвет на графике</label>
-                            <input type="color" name="color" value="#3b82f6" class="w-full h-9 rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer">
+                            <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Цвет на графике</label>
+                            <input type="color" name="color" value="#3b82f6" class="w-full h-10 rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 cursor-pointer">
                         </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium mb-1">Месячный лимит (только для расходов, необязательно)</label>
-                        <input type="number" step="1" name="monthly_limit" placeholder="Например: 20000" class="w-full rounded-xl border-gray-300 dark:border-zinc-700 dark:bg-zinc-800 text-sm">
+                    <div x-show="catType === 'expense'">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Месячный лимит (необязательно)</label>
+                        <input type="number" step="0.01" name="monthly_limit" placeholder="Например: 25000" class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalCategory = false" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Сохранить</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Сохранить</button>
                     </div>
                 </form>
+
             </div>
         </div>
 
     </div>
 
-     @if($chartData->isNotEmpty())
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                const ctx = document.getElementById('expensesChart');
-                const chartLabels = @json($chartData->keys()->values());
-                const chartValues = @json($chartData->values());
-                const chartColors = @json($chartColors->values());
+    @if($chartValues->isNotEmpty())
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('expensesChart');
 
-                new Chart(ctx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: chartLabels,
-                        datasets: [{
-                            data: chartValues,
-                            backgroundColor: chartColors,
-                            borderWidth: 0
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'right',
-                                labels: {
-                                    color: '#9ca3af',
-                                    font: { size: 13 }
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: @json($chartLabels),
+                    datasets: [{
+                        data: @json($chartValues),
+                        backgroundColor: @json($chartColors),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#9ca3af',
+                                font: {
+                                    size: 13
                                 }
                             }
                         }
                     }
-                });
+                }
             });
-        </script>
+        });
+    </script>
     @endif
 </x-app-layout>
