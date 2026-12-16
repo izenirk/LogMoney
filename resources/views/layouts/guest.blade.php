@@ -27,24 +27,24 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-gray-100 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 antialiased min-h-screen flex flex-col justify-center items-center p-6 transition-colors duration-200">
+<body class="bg-gray-100 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 antialiased min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 transition-colors duration-200">
     
     <!-- Кнопка смены темы в углу -->
-    <div class="fixed top-6 right-6">
-        <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 text-sm font-medium transition">
+    <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <button onclick="toggleTheme()" class="px-3 py-2 sm:p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 text-xs sm:text-sm font-medium transition">
             <span class="dark:hidden">Тёмная тема</span>
             <span class="hidden dark:inline">Светлая тема</span>
         </button>
     </div>
 
     <!-- Логотип -->
-    <div class="mb-6 flex items-center gap-3">
+    <div class="mt-10 sm:mt-0 mb-6 flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xl">₽</div>
         <span class="font-bold text-2xl tracking-tight">LogMoney</span>
     </div>
 
     <!-- Карточка формы -->
-    <div class="w-full max-w-md bg-white dark:bg-zinc-900 p-8 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
         {{ $slot }}
     </div>
 </body>

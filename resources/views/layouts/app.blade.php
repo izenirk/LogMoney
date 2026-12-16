@@ -6,7 +6,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>LogMoney — Финансовый менеджер</title>
 
-    <!-- Скрипт темы до отрисовки страницы -->
     <script>
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
@@ -30,26 +29,28 @@
 </head>
 <body class="bg-gray-100 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 antialiased min-h-screen transition-colors duration-200">
     
-    <!-- Верхняя панель (Десктоп) -->
+    <!-- Верхняя панель (Адаптивная) -->
     <header class="bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 shrink-0">
                 <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold">₽</div>
-                <span class="font-bold text-xl tracking-tight">LogMoney</span>
+                <span class="font-bold text-lg sm:text-xl tracking-tight">LogMoney</span>
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 sm:gap-4">
                 <!-- Переключатель темы -->
-                <button onclick="toggleTheme()" class="p-2 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-sm font-medium transition">
-                    <span class="dark:hidden">Тёмная тема</span>
-                    <span class="hidden dark:inline">Светлая тема</span>
+                <button onclick="toggleTheme()" class="px-2.5 py-1.5 sm:p-2 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-medium transition whitespace-nowrap">
+                    <span class="dark:hidden">Тёмная<span class="hidden sm:inline"> тема</span></span>
+                    <span class="hidden dark:inline">Светлая<span class="hidden sm:inline"> тема</span></span>
                 </button>
 
-                <span class="text-sm text-gray-500 dark:text-zinc-400">{{ Auth::user()->name }}</span>
+                <span class="hidden md:inline text-sm text-gray-500 dark:text-zinc-400 truncate max-w-[150px]">
+                    {{ Auth::user()->name }}
+                </span>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="text-sm text-red-600 dark:text-red-400 hover:underline">
+                    <button type="submit" class="text-xs sm:text-sm text-red-600 dark:text-red-400 hover:underline px-1">
                         Выйти
                     </button>
                 </form>
@@ -58,15 +59,15 @@
     </header>
 
     <!-- Контент -->
-    <main class="max-w-7xl mx-auto px-6 py-8">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
         @if(session('success'))
-            <div class="mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm">
+            <div class="mb-5 sm:mb-6 p-3.5 sm:p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm">
                 {{ session('success') }}
             </div>
         @endif
 
         @if($errors->any())
-            <div class="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm">
+            <div class="mb-5 sm:mb-6 p-3.5 sm:p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs sm:text-sm">
                 <ul class="list-disc pl-5">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
