@@ -70,4 +70,62 @@ class TransactionController extends Controller
 
         return back()->with('success', 'Транзакция отменена, баланс пересчитан');
     }
+
+    // Перевод между своими счетами
+    public function transfer(Request $request)
+    {
+        $validated = $request->validate([
+            'from_account_id' => 'required|exists:accounts,id|different:to_account_id',
+            'to_account_id'   => 'required|exists:accounts,id',
+            'amount'          => 'required|numeric|min:0.01',
+        ], [
+            'from_account_id.different' => 'Выберите два разных счета для перевода.',
+        ]);
+
+        $fromAccount = Account::findOrFail($validated['from_account_id']);
+        $toAccount = Account::findOrFail($validated['to_account_id']);
+
+        DB::transaction(function () use ($fromAccount, $toAccount, $validated) {
+            $fromAccount->decrement('balance', $validated['amount']);
+            $toAccount->increment('balance', $validated['amount']);
+        });
+
+        return back()->with('success', "Переведено {$validated['amount']} со счета «{$fromAccount->name}» на «{$toAccount->name}»");
+    }
+
+    // Экспорт всех операций в CSV (открывается в Excel)
+    public function export()
+    {
+        $transactions = Transaction::with(['account', 'category'])
+            ->orderByDesc('date')
+            ->get();
+
+        $filename = 'logmoney_' . date('Y-m-d') . '.csv';
+
+        $headers = [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"$filename\"",
+        ];
+
+        $callback = function () use ($transactions) {
+            $file = fopen('php://output', 'w');
+            // Добавляем BOM для корректного отображения русских букв в Excel
+            fputs($file, "\xEF\xBB\xBF");
+            fputcsv($file, ['Дата', 'Тип', 'Категория', 'Счет', 'Сумма', 'Комментарий'], ';');
+
+            foreach ($transactions as $tx) {
+                fputcsv($file, [
+                    $tx->date->format('d.m.Y'),
+                    $tx->type === 'income' ? 'Доход' : 'Расход',
+                    $tx->category->name,
+                    $tx->account->name,
+                    number_format($tx->amount, 2, ',', ''),
+                    $tx->description ?? '',
+                ], ';');
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
 }

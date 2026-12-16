@@ -1,58 +1,86 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# LogMoney — Персональный финансовый менеджер
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Десктопное веб-приложение для учёта личных финансов, контроля месячных бюджетов и визуализации расходов, разработанное на **Laravel 13**, **Blade**, **Tailwind CSS**, **Alpine.js** и **MySQL**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Основной функционал
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+* **Авторизация и изоляция данных:** Регистрация и вход пользователей с полным разделением данных на уровне глобальных скоупов (`BelongsToUser` Trait) — каждый пользователь видит и редактирует только свои счета, категории и операции.
+* **Счета и переводы:** Создание неограниченного числа счетов (карты, наличные, вклады) в разных валютах, автоматический пересчёт баланса при проведении/отмене операций, а также внутренние переводы между счетами без искажения статистики доходов и расходов.
+* **Категории и месячные лимиты:** Настройка категорий доходов и расходов с индивидуальными цветами для графиков, защита от дубликатов, установка и редактирование месячных лимитов с визуальной индикацией превышения бюджета.
+* **Инфографика (Chart.js):**
+  * Круговая диаграмма структуры расходов по категориям за выбранный период.
+  * Столбчатый график динамики доходов и расходов по всем 12 месяцам года.
+* **Аналитика и фильтрация:** Переключение статистики за текущую неделю, текущий месяц, год или любой произвольный месяц в календаре.
+* **Учёт операций и экспорт:** Быстрый выбор даты («Сегодня», «Вчера» или календарь), мгновенный поиск по операциям на странице и выгрузка истории транзакций в CSV-файл для Excel.
+* **Светлая и тёмная тема:** Переключение оформления в один клик с сохранением выбора пользователя в `localStorage`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Стек технологий
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+* **Backend:** PHP 8.6+, Laravel 13
+* **База данных:** MySQL 8.0+
+* **Frontend:** Laravel Blade, Tailwind CSS, Alpine.js
+* **Графики:** Chart.js 4
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Установка и запуск
 
-## Agentic Development
+1. **Клонируйте репозиторий и перейдите в папку проекта:**
+   ```bash
+   git clone <url-вашего-репозитория> logmoney
+   cd logmoney
+   ```
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+2. **Установите PHP-зависимости:**
+   ```bash
+   composer install
+   ```
 
-```bash
-composer require laravel/boost --dev
+3. **Настройте окружение и подключение к MySQL:**
+   Скопируйте файл `.env.example` в `.env` и сгенерируйте ключ приложения:
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Укажите параметры вашей базы данных MySQL в `.env`:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=logmoney
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
 
-php artisan boost:install
-```
+4. **Запустите миграции базы данных:**
+   ```bash
+   php artisan migrate
+   ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+5. **Установите фронтенд-зависимости и соберите ассеты:**
+   ```bash
+   npm install
+   npm run build
+   ```
+   *(Для Windows PowerShell при ограничении политики скриптов используйте `npm.cmd install` и `npm.cmd run build`).*
 
-## Contributing
+6. **Запустите локальный сервер:**
+   ```bash
+   php artisan serve
+   ```
+   Приложение будет доступно по адресу `http://127.0.0.1:8000`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## Архитектура проекта
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+* `app/Traits/BelongsToUser.php` — автоматическая привязка записей к `user_id` при создании и фильтрация выборок для текущего пользователя.
+* `app/Http/Controllers/DashboardController.php` — сбор KPI-показателей, фильтрация по периодам, расчёт прогресса месячных лимитов и агрегация данных для графиков Chart.js.
+* `app/Http/Controllers/AccountController.php` — управление счетами пользователя.
+* `app/Http/Controllers/CategoryController.php` — управление категориями, лимитами и безопасное удаление с пересчётом балансов.
+* `app/Http/Controllers/TransactionController.php` — проведение/отмена операций в транзакциях БД (`DB::transaction`), переводы между счетами и генерация CSV-отчётов.
+* `routes/web.php` — маршрутизация, сгруппированная по контроллерам и префиксам URL.

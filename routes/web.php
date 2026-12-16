@@ -28,10 +28,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/{category}', 'destroy')->name('destroy');
     });
 
-    // Транзакции
+    // Транзакции, переводы и экспорт
     Route::controller(TransactionController::class)->prefix('transactions')->name('transactions.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('/transfer', 'transfer')->name('transfer'); // Перевод между счетами
+        Route::get('/export', 'export')->name('export');       // Скачать CSV
         Route::delete('/{transaction}', 'destroy')->name('destroy');
     });
 });

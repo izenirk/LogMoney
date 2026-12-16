@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-        public function index(Request $request)
+    public function index(Request $request)
     {
         $period = $request->get('period', 'month'); // week, month, year, custom_month
         $selectedMonth = $request->get('month', Carbon::now()->format('Y-m')); // например: 2026-12
@@ -58,6 +58,19 @@ class DashboardController extends Controller
         $chartLabels = $expensesByCategory->keys()->values();
         $chartValues = $expensesByCategory->map(fn($items) => $items->sum('amount'))->values();
         $chartColors = $expensesByCategory->map(fn($items) => $items->first()->category->color ?? '#3b82f6')->values();
+        // Данные для столбчатого графика
+        $targetYear = $period === 'custom_month' ? $startDate->year : Carbon::now()->year;
+        $yearlyTransactions = Transaction::whereYear('date', $targetYear)->get();
+
+        $barLabels = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+        $barIncome = [];
+        $barExpense = [];
+
+        for ($m = 1; $m <= 12; $m++) {
+            $monthItems = $yearlyTransactions->filter(fn($tx) => $tx->date->month === $m);
+            $barIncome[] = $monthItems->where('type', 'income')->sum('amount');
+            $barExpense[] = $monthItems->where('type', 'expense')->sum('amount');
+        }
 
         $categories = Category::all();
 
@@ -73,8 +86,11 @@ class DashboardController extends Controller
             'chartValues',
             'chartColors',
             'period',
-            'selectedMonth'
+            'selectedMonth',
+            'barLabels',
+            'barIncome',
+            'barExpense',
+            'targetYear'
         ));
     }
-
 }
