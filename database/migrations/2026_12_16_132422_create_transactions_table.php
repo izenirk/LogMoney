@@ -11,16 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('categories', function (Blueprint $table) {
+        Schema::create('transactions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->string('name');
-            $table->enum('type', ['income', 'expense']); // Доход или расход
-            $table->string('color')->default('#3b82f6'); // Цвет для графиков
-            $table->decimal('monthly_limit', 15, 2)->nullable(); // Лимит на месяц
+            $table->foreignId('account_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('category_id')->constrained()->cascadeOnDelete();
+            $table->enum('type', ['income', 'expense']);
+            $table->decimal('amount', 15, 2);
+            $table->date('date');
+            $table->string('description')->nullable();
             $table->timestamps();
         });
     }
+
 
     /**
      * Reverse the migrations.
