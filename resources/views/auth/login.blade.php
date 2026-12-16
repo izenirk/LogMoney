@@ -1,47 +1,52 @@
 <x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <h1 class="text-xl font-bold mb-6 text-center">Вход в аккаунт</h1>
 
-    <form method="POST" action="{{ route('login') }}">
+    @if (session('status'))
+        <div class="mb-4 text-sm text-emerald-600 dark:text-emerald-400">
+            {{ session('status') }}
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('login') }}" class="space-y-4">
         @csrf
 
-        <!-- Email Address -->
+        <!-- Email -->
         <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <label for="email" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Email</label>
+            <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                   class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
+            @error('email')
+                <p class="mt-1 text-xs text-rose-500">{{ $message }}</p>
+            @enderror
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <!-- Пароль -->
+        <div>
+            <label for="password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Пароль</label>
+            <input id="password" type="password" name="password" required autocomplete="current-password"
+                   class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
+            @error('password')
+                <p class="mt-1 text-xs text-rose-500">{{ $message }}</p>
+            @enderror
         </div>
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
+        <!-- Запомнить меня -->
+        <div class="flex items-center justify-between">
+            <label for="remember_me" class="inline-flex items-center cursor-pointer">
+                <input id="remember_me" type="checkbox" name="remember" class="rounded border-gray-300 dark:border-zinc-700 text-blue-600 dark:bg-zinc-800">
+                <span class="ms-2 text-xs text-gray-600 dark:text-zinc-400">Запомнить меня</span>
             </label>
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
-                </a>
-            @endif
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+            Войти
+        </button>
 
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
+        <div class="pt-4 border-t border-gray-100 dark:border-zinc-800 text-center">
+            <span class="text-xs text-gray-500 dark:text-zinc-400">Нет аккаунта?</span>
+            <a href="{{ route('register') }}" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline ms-1">
+                Зарегистрироваться
+            </a>
         </div>
     </form>
 </x-guest-layout>
