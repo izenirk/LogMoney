@@ -6,6 +6,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\RecurringTransactionController;
 
 Route::middleware(['auth', 'verified'])->group(function () {
     
@@ -43,7 +44,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', 'store')->name('store');
         Route::post('/transfer', 'transfer')->name('transfer');
         Route::get('/export', 'export')->name('export');
+        Route::put('/{transaction}', 'update')->name('update');
         Route::delete('/{transaction}', 'destroy')->name('destroy');
+    });
+
+    // Регулярные платежи и подписки
+    Route::controller(RecurringTransactionController::class)->prefix('recurring')->name('recurring.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{recurring}', 'update')->name('update');
+        Route::post('/{recurring}/run', 'runNow')->name('run');
+        Route::post('/{recurring}/skip', 'skip')->name('skip');
+        Route::patch('/{recurring}/toggle', 'toggleActive')->name('toggle');
+        Route::delete('/{recurring}', 'destroy')->name('destroy');
     });
 });
 

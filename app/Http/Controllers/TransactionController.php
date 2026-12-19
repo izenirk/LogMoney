@@ -50,6 +50,93 @@ class TransactionController extends Controller
         return back()->with('success', 'Транзакция проведена');
     }
 
+public function update(Request $request, Transaction $transaction)
+    {
+        if ($transaction->type === 'transfer') {
+            $validated = $request->validate([
+                'account_id'    => 'required|exists:accounts,id|different:to_account_id',
+                'to_account_id' => 'required|exists:accounts,id',
+                'amount'        => 'required|numeric|min:0.01',
+                'date'          => 'required|date',
+                'description'   => 'nullable|string|max:255',
+            ], [
+                'account_id.different' => 'Выберите два разных счета для перевода.',
+            ]);
+
+            $newFromAccount = Account::findOrFail($validated['account_id']);
+            $newToAccount = Account::findOrFail($validated['to_account_id']);
+
+            DB::transaction(function () use ($transaction, $validated, $newFromAccount, $newToAccount) {
+                // Откатываем старый перевод
+                if ($transaction->account) {
+                    $transaction->account->increment('balance', $transaction->amount);
+                }
+                if ($transaction->toAccount) {
+                    $transaction->toAccount->decrement('balance', $transaction->amount);
+                }
+
+                // Обновляем запись
+                $transaction->update([
+                    'account_id'    => $newFromAccount->id,
+                    'to_account_id' => $newToAccount->id,
+                    'amount'        => $validated['amount'],
+                    'date'          => $validated['date'],
+                    'description'   => $validated['description'] ?? null,
+                ]);
+
+                // Применяем новый перевод к актуальным моделям счетов
+                $newFromAccount->fresh()->decrement('balance', $validated['amount']);
+                $newToAccount->fresh()->increment('balance', $validated['amount']);
+            });
+
+            return back()->with('success', 'Перевод обновлен, балансы счетов пересчитаны');
+        }
+
+        $validated = $request->validate([
+            'account_id'  => 'required|exists:accounts,id',
+            'category_id' => 'required|exists:categories,id',
+            'amount'      => 'required|numeric|min:0.01',
+            'date'        => 'required|date',
+            'description' => 'nullable|string|max:255',
+        ]);
+
+        $newAccount = Account::findOrFail($validated['account_id']);
+        $newCategory = Category::findOrFail($validated['category_id']);
+        $newType = $newCategory->type;
+
+        DB::transaction(function () use ($transaction, $validated, $newAccount, $newType) {
+            // Откатываем влияние старой операции на старый счет
+            $oldAccount = $transaction->account;
+            if ($oldAccount) {
+                if ($transaction->type === 'income') {
+                    $oldAccount->decrement('balance', $transaction->amount);
+                } else {
+                    $oldAccount->increment('balance', $transaction->amount);
+                }
+            }
+
+            // Обновляем поля транзакции
+            $transaction->update([
+                'account_id'  => $newAccount->id,
+                'category_id' => $validated['category_id'],
+                'type'        => $newType,
+                'amount'      => $validated['amount'],
+                'date'        => $validated['date'],
+                'description' => $validated['description'] ?? null,
+            ]);
+
+            // Применяем новую сумму к актуальному балансу выбранного счета
+            $freshNewAccount = $newAccount->fresh();
+            if ($newType === 'income') {
+                $freshNewAccount->increment('balance', $validated['amount']);
+            } else {
+                $freshNewAccount->decrement('balance', $validated['amount']);
+            }
+        });
+
+        return back()->with('success', 'Операция обновлена, баланс пересчитан');
+    }
+
     public function destroy(Transaction $transaction)
     {
         DB::transaction(function () use ($transaction) {

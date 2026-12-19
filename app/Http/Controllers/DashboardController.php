@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use App\Models\RecurringTransaction;
 
 class DashboardController extends Controller
 {
@@ -119,6 +120,12 @@ class DashboardController extends Controller
 
         $categories = Category::all();
 
+        $recurringTransactions = RecurringTransaction::with(['account', 'toAccount', 'category'])
+            ->where('is_active', true)
+            ->orderBy('next_run_date')
+            ->limit(5)
+            ->get();
+
         return view('dashboard', compact(
             'accounts',
             'defaultAccountId',
@@ -141,7 +148,8 @@ class DashboardController extends Controller
             'barIncome',
             'barExpense',
             'targetYear',
-            'showTransfers'
+            'showTransfers',
+            'recurringTransactions'
         ));
     }
 }

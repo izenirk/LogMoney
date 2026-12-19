@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>LogMoney — Финансовый менеджер</title>
+    <title>LogMoney</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('favicon.svg') }}">
+    <meta name="theme-color" content="#2563eb">
 
     <script>
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -37,7 +40,8 @@
                 <span class="font-bold text-lg sm:text-xl tracking-tight">LogMoney</span>
             </a>
 
-            <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex items-center gap-2 sm:gap-3">
+               
                 <!-- Переключатель темы -->
                 <button onclick="toggleTheme()" class="px-2.5 py-1.5 sm:p-2 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-medium transition whitespace-nowrap">
                     <span class="dark:hidden">Тёмная<span class="hidden sm:inline"> тема</span></span>
@@ -47,7 +51,14 @@
                 <!-- Ссылка на настройки -->
                 <a href="{{ route('settings.index') }}" 
                    class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('settings.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
-                    <span class="hidden sm:inline ms-1">Настройки</span>
+                    <span class="hidden sm:inline">Настройки</span>
+                </a>
+
+                <!-- Ссылка на регулярные платежи -->
+                <a href="{{ route('recurring.index') }}" 
+                   class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('recurring.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
+                    <span>↻</span>
+                    <span class="hidden sm:inline ms-1">Подписки</span>
                 </a>
 
                 <span class="hidden md:inline text-sm text-gray-500 dark:text-zinc-400 truncate max-w-[150px]">
