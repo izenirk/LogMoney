@@ -11,6 +11,7 @@ class Transaction extends Model
 
     protected $fillable = [
         'account_id',
+        'to_account_id',
         'category_id',
         'type',
         'amount',
@@ -25,6 +26,11 @@ class Transaction extends Model
     public function account()
     {
         return $this->belongsTo(Account::class);
+    }
+
+    public function toAccount()
+    {
+        return $this->belongsTo(Account::class, 'to_account_id');
     }
 
     public function category()

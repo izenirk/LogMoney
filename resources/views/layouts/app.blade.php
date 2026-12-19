@@ -32,10 +32,10 @@
     <!-- Верхняя панель (Адаптивная) -->
     <header class="bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 shrink-0">
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 shrink-0 hover:opacity-90 transition">
                 <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold">₽</div>
                 <span class="font-bold text-lg sm:text-xl tracking-tight">LogMoney</span>
-            </div>
+            </a>
 
             <div class="flex items-center gap-2 sm:gap-4">
                 <!-- Переключатель темы -->
@@ -43,6 +43,12 @@
                     <span class="dark:hidden">Тёмная<span class="hidden sm:inline"> тема</span></span>
                     <span class="hidden dark:inline">Светлая<span class="hidden sm:inline"> тема</span></span>
                 </button>
+
+                <!-- Ссылка на настройки -->
+                <a href="{{ route('settings.index') }}" 
+                   class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('settings.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
+                    <span class="hidden sm:inline ms-1">Настройки</span>
+                </a>
 
                 <span class="hidden md:inline text-sm text-gray-500 dark:text-zinc-400 truncate max-w-[150px]">
                     {{ Auth::user()->name }}

@@ -12,7 +12,7 @@ class TransactionController extends Controller
 {
     public function index()
     {
-        $transactions = Transaction::with(['account', 'category'])
+        $transactions = Transaction::with(['account', 'toAccount', 'category'])
             ->orderByDesc('date')
             ->paginate(20);
             
@@ -32,17 +32,14 @@ class TransactionController extends Controller
             'description' => 'nullable|string|max:255',
         ]);
 
-        // Находим счет и категорию (GlobalScope гарантирует, что они принадлежат текущему юзеру)
         $account = Account::findOrFail($validated['account_id']);
         $category = Category::findOrFail($validated['category_id']);
 
-        // Берем тип (доход или расход) прямо из выбранной категории
         $validated['type'] = $category->type;
 
         DB::transaction(function () use ($validated, $account) {
             Transaction::create($validated);
 
-            // Обновляем баланс счета
             if ($validated['type'] === 'income') {
                 $account->increment('balance', $validated['amount']);
             } else {
@@ -56,28 +53,41 @@ class TransactionController extends Controller
     public function destroy(Transaction $transaction)
     {
         DB::transaction(function () use ($transaction) {
-            $account = $transaction->account;
+            if ($transaction->type === 'transfer') {
+                $fromAccount = $transaction->account;
+                $toAccount = $transaction->toAccount;
 
-            // Возвращаем деньги на счет при удалении транзакции
-            if ($transaction->type === 'income') {
-                $account->decrement('balance', $transaction->amount);
+                if ($fromAccount) {
+                    $fromAccount->increment('balance', $transaction->amount);
+                }
+                if ($toAccount) {
+                    $toAccount->decrement('balance', $transaction->amount);
+                }
             } else {
-                $account->increment('balance', $transaction->amount);
+                $account = $transaction->account;
+
+                if ($transaction->type === 'income') {
+                    $account->decrement('balance', $transaction->amount);
+                } else {
+                    $account->increment('balance', $transaction->amount);
+                }
             }
 
             $transaction->delete();
         });
 
-        return back()->with('success', 'Транзакция отменена, баланс пересчитан');
+        return back()->with('success', 'Операция отменена, баланс пересчитан');
     }
 
-    // Перевод между своими счетами
+    // Перевод между своими счетами с сохранением в историю
     public function transfer(Request $request)
     {
         $validated = $request->validate([
             'from_account_id' => 'required|exists:accounts,id|different:to_account_id',
             'to_account_id'   => 'required|exists:accounts,id',
             'amount'          => 'required|numeric|min:0.01',
+            'date'            => 'nullable|date',
+            'description'     => 'nullable|string|max:255',
         ], [
             'from_account_id.different' => 'Выберите два разных счета для перевода.',
         ]);
@@ -88,15 +98,25 @@ class TransactionController extends Controller
         DB::transaction(function () use ($fromAccount, $toAccount, $validated) {
             $fromAccount->decrement('balance', $validated['amount']);
             $toAccount->increment('balance', $validated['amount']);
+
+            Transaction::create([
+                'account_id'    => $fromAccount->id,
+                'to_account_id' => $toAccount->id,
+                'category_id'   => null,
+                'type'          => 'transfer',
+                'amount'        => $validated['amount'],
+                'date'          => $validated['date'] ?? now()->toDateString(),
+                'description'   => $validated['description'] ?? null,
+            ]);
         });
 
         return back()->with('success', "Переведено {$validated['amount']} со счета «{$fromAccount->name}» на «{$toAccount->name}»");
     }
 
-    // Экспорт всех операций в CSV (открывается в Excel)
+    // Экспорт операций в CSV
     public function export()
     {
-        $transactions = Transaction::with(['account', 'category'])
+        $transactions = Transaction::with(['account', 'toAccount', 'category'])
             ->orderByDesc('date')
             ->get();
 
@@ -109,15 +129,22 @@ class TransactionController extends Controller
 
         $callback = function () use ($transactions) {
             $file = fopen('php://output', 'w');
-            // Добавляем BOM для корректного отображения русских букв в Excel
             fputs($file, "\xEF\xBB\xBF");
-            fputcsv($file, ['Дата', 'Тип', 'Категория', 'Счет', 'Сумма', 'Комментарий'], ';');
+            fputcsv($file, ['Дата', 'Тип', 'Категория / Направление', 'Счет', 'Сумма', 'Комментарий'], ';');
 
             foreach ($transactions as $tx) {
+                if ($tx->type === 'transfer') {
+                    $typeLabel = 'Перевод';
+                    $catLabel = 'Перевод → ' . ($tx->toAccount?->name ?? 'Удаленный счет');
+                } else {
+                    $typeLabel = $tx->type === 'income' ? 'Доход' : 'Расход';
+                    $catLabel = $tx->category?->name ?? 'Без категории';
+                }
+
                 fputcsv($file, [
                     $tx->date->format('d.m.Y'),
-                    $tx->type === 'income' ? 'Доход' : 'Расход',
-                    $tx->category->name,
+                    $typeLabel,
+                    $catLabel,
                     $tx->account->name,
                     number_format($tx->amount, 2, ',', ''),
                     $tx->description ?? '',

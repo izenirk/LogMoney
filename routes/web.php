@@ -1,8 +1,10 @@
 <?php
+
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -12,12 +14,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', 'index')->name('dashboard');
     });
 
+    // Настройки приложения
+    Route::controller(SettingsController::class)->prefix('settings')->name('settings.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+    });
+
     // Счета
     Route::controller(AccountController::class)->prefix('accounts')->name('accounts.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::put('/{account}', 'update')->name('update');
-        Route::patch('/{account}/default', 'setDefault')->name('default'); // Счет по умолчанию
+        Route::patch('/{account}/default', 'setDefault')->name('default');
         Route::delete('/{account}', 'destroy')->name('destroy');
     });
 
@@ -33,8 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::controller(TransactionController::class)->prefix('transactions')->name('transactions.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
-        Route::post('/transfer', 'transfer')->name('transfer'); // Перевод между счетами
-        Route::get('/export', 'export')->name('export');       // Скачать CSV
+        Route::post('/transfer', 'transfer')->name('transfer');
+        Route::get('/export', 'export')->name('export');
         Route::delete('/{transaction}', 'destroy')->name('destroy');
     });
 });

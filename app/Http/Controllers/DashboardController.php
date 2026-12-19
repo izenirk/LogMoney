@@ -12,8 +12,9 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $period = $request->get('period', 'month'); // week, month, year, custom_month
+        $period = $request->get('period', 'month');
         $selectedMonth = $request->get('month', Carbon::now()->format('Y-m'));
+        $showTransfers = (bool) $request->user()->getSetting('show_transfers', false);
 
         if ($period === 'custom_month' && preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
             $startDate = Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth();
@@ -31,13 +32,21 @@ class DashboardController extends Controller
         $defaultAccountId = $accounts->firstWhere('is_default', true)?->id ?? $accounts->first()?->id;
         $totalBalance = $accounts->sum('balance');
 
-        // Транзакции за выбранный период
-        $transactions = Transaction::with(['category', 'account'])
-            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+        // Базовый запрос транзакций за период
+        $txQuery = Transaction::with(['category', 'account', 'toAccount'])
+            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()]);
+
+        // Если в настройках выключен показ переводов — показываем только доходы и расходы
+        if (!$showTransfers) {
+            $txQuery->where('type', '!=', 'transfer');
+        }
+
+        $transactions = $txQuery
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get();
 
+        // KPI считают только реальные доходы и расходы (переводы не завышают оборот)
         $income = $transactions->where('type', 'income')->sum('amount');
         $expense = $transactions->where('type', 'expense')->sum('amount');
 
@@ -53,7 +62,7 @@ class DashboardController extends Controller
             }], 'amount')
             ->get();
 
-        // Данные для круговой диаграммы расходов и сводки "Расход по категориям"
+        // 1. Расход по категориям и диаграмма расходов
         $expensesGrouped = $transactions->where('type', 'expense')
             ->groupBy('category_id')
             ->map(function ($items) use ($expense) {
@@ -74,7 +83,7 @@ class DashboardController extends Controller
         $chartValues = $expensesGrouped->pluck('amount');
         $chartColors = $expensesGrouped->pluck('color');
 
-        // Данные для круговой диаграммы доходов
+        // 2. Диаграмма доходов
         $incomesGrouped = $transactions->where('type', 'income')
             ->groupBy('category_id')
             ->map(function ($items) {
@@ -92,9 +101,11 @@ class DashboardController extends Controller
         $incomeChartValues = $incomesGrouped->pluck('amount');
         $incomeChartColors = $incomesGrouped->pluck('color');
 
-        // Данные для столбчатого графика за год
+        // 3. Столбчатый график за год (учитывает только income и expense)
         $targetYear = $period === 'custom_month' ? $startDate->year : Carbon::now()->year;
-        $yearlyTransactions = Transaction::whereYear('date', $targetYear)->get();
+        $yearlyTransactions = Transaction::whereYear('date', $targetYear)
+            ->whereIn('type', ['income', 'expense'])
+            ->get();
 
         $barLabels = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
         $barIncome = [];
@@ -129,7 +140,8 @@ class DashboardController extends Controller
             'barLabels',
             'barIncome',
             'barExpense',
-            'targetYear'
+            'targetYear',
+            'showTransfers'
         ));
     }
 }
