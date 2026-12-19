@@ -7,9 +7,10 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\RecurringTransactionController;
+use App\Http\Controllers\GoalController;
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    
+
     // Главная с инфографикой и статистикой
     Route::controller(DashboardController::class)->group(function () {
         Route::get('/', 'index')->name('dashboard');
@@ -58,6 +59,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/{recurring}/toggle', 'toggleActive')->name('toggle');
         Route::delete('/{recurring}', 'destroy')->name('destroy');
     });
+
+    // Сетка расходов
+    Route::controller(GoalController::class)->prefix('goals')->name('goals.')->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::post('/{goal}/contribute', 'contribute')->name('contribute');
+        Route::delete('/{goal}', 'destroy')->name('destroy');
+    });
+
+    // Вкладка настроек
+    Route::controller(SettingsController::class)->prefix('settings')->name('settings.')->group(function () {
+        Route::get('/backup', 'exportJson')->name('backup.export');
+        Route::post('/backup/restore', 'importJson')->name('backup.restore');
+    });
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

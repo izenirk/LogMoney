@@ -31,7 +31,12 @@ class DashboardController extends Controller
 
         $accounts = Account::orderByDesc('is_default')->orderBy('id')->get();
         $defaultAccountId = $accounts->firstWhere('is_default', true)?->id ?? $accounts->first()?->id;
-        $totalBalance = $accounts->sum('balance');
+        $baseCurrency = $request->user()->getSetting('base_currency', 'RUB');
+        $currencyService = app(\App\Services\CurrencyService::class);
+
+        $totalBalance = $accounts->sum(function ($acc) use ($currencyService, $baseCurrency) {
+            return $currencyService->convert((float) $acc->balance, $acc->currency, $baseCurrency);
+        });
 
         // Базовый запрос транзакций за период
         $txQuery = Transaction::with(['category', 'account', 'toAccount'])
@@ -70,6 +75,7 @@ class DashboardController extends Controller
                 $cat = $items->first()->category;
                 $sum = $items->sum('amount');
                 return [
+                    'category_id' => $cat?->id,
                     'name' => $cat->name,
                     'color' => $cat->color ?? '#3b82f6',
                     'amount' => $sum,
@@ -126,6 +132,44 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        // карта расходов за выбранный месяц
+        $monthStart = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $daysInMonth = $monthStart->daysInMonth;
+
+        $monthExpenses = \App\Models\Transaction::where('type', 'expense')
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get();
+
+        $dailyExpenses = $monthExpenses
+            ->groupBy(fn($tx) => $tx->date->format('Y-m-d'))
+            ->map(fn($items) => (float) $items->sum('amount'));
+
+        $maxDailyExpense = $dailyExpenses->max() ?: 0;
+
+        $calendarDays = collect(range(1, $daysInMonth))->map(function ($day) use ($monthStart, $dailyExpenses, $maxDailyExpense) {
+            $date = $monthStart->copy()->day($day);
+            $key = $date->format('Y-m-d');
+            $spent = (float) ($dailyExpenses[$key] ?? 0);
+            $ratio = $maxDailyExpense > 0 ? $spent / $maxDailyExpense : 0;
+
+            $level = 0;
+            if ($spent > 0) {
+                $level = $ratio < 0.25 ? 1 : ($ratio < 0.5 ? 2 : ($ratio < 0.75 ? 3 : 4));
+            }
+
+            return [
+                'day' => $day,
+                'date' => $key,
+                'spent' => $spent,
+                'level' => $level,
+            ];
+        });
+
+        // Финансовые цели (копилки)
+        $goals = \App\Models\Goal::orderBy('is_completed')->orderBy('deadline')->get();
+
+
         return view('dashboard', compact(
             'accounts',
             'defaultAccountId',
@@ -149,7 +193,11 @@ class DashboardController extends Controller
             'barExpense',
             'targetYear',
             'showTransfers',
-            'recurringTransactions'
+            'recurringTransactions',
+            'monthStart',
+            'maxDailyExpense',
+            'calendarDays',
+            'goals'
         ));
     }
 }
