@@ -12,72 +12,100 @@ class GoalController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'target_amount' => 'required|numeric|min:1',
-            'current_amount' => 'nullable|numeric|min:0',
-            'account_id' => 'nullable|exists:accounts,id',
-            'color' => 'nullable|string|max:7',
-            'deadline' => 'nullable|date',
+            'name' => ['required', 'string', 'max:255'],
+            'target_amount' => ['required', 'numeric', 'min:0.01'],
+            'current_amount' => ['nullable', 'numeric', 'min:0'],
+            'account_id' => ['nullable', 'integer', 'exists:accounts,id'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'deadline' => ['nullable', 'date'],
         ]);
 
-        $current = (float) ($validated['current_amount'] ?? 0);
-        $target = (float) $validated['target_amount'];
+        if (!empty($validated['account_id'])) {
+            Account::where('id', $validated['account_id'])->firstOrFail();
+        }
 
         Goal::create([
+            'user_id' => $request->user()->id,
             'name' => $validated['name'],
-            'target_amount' => $target,
-            'current_amount' => $current,
+            'target_amount' => $validated['target_amount'],
+            'current_amount' => $validated['current_amount'] ?? 0,
             'account_id' => $validated['account_id'] ?? null,
-            'color' => $validated['color'] ?? '#10b981',
+            'color' => $validated['color'] ?? '#3b82f6',
             'deadline' => $validated['deadline'] ?? null,
-            'is_completed' => $current >= $target,
+            'is_completed' => false,
         ]);
 
-        return back()->with('success', 'Финансовая цель создана.');
+        return back()->with('success', 'Цель создана.');
     }
 
     public function contribute(Request $request, Goal $goal)
     {
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'account_id' => 'nullable|exists:accounts,id',
-            'direction' => 'required|in:add,withdraw',
+            'account_id' => ['required', 'integer', 'exists:accounts,id'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'direction' => ['required', 'in:deposit,withdraw'],
         ]);
 
+        $account = Account::where('id', $validated['account_id'])->firstOrFail();
         $amount = (float) $validated['amount'];
 
-        DB::transaction(function () use ($goal, $validated, $amount) {
-            if ($validated['direction'] === 'add') {
-                $goal->current_amount = (float) $goal->current_amount + $amount;
+        try {
+            DB::transaction(function () use ($goal, $account, $amount, $validated) {
+                $lockedGoal = Goal::where('id', $goal->id)->lockForUpdate()->firstOrFail();
+                $lockedAccount = Account::where('id', $account->id)->lockForUpdate()->firstOrFail();
 
-                if (!empty($validated['account_id'])) {
-                    $account = Account::find($validated['account_id']);
-                    if ($account) {
-                        $account->decrement('balance', $amount);
+                if ($validated['direction'] === 'deposit') {
+                    if ((float) $lockedAccount->balance < $amount) {
+                        throw new \RuntimeException('Недостаточно средств на счёте.');
                     }
-                }
-            } else {
-                $withdraw = min($amount, (float) $goal->current_amount);
-                $goal->current_amount = (float) $goal->current_amount - $withdraw;
 
-                if (!empty($validated['account_id'])) {
-                    $account = Account::find($validated['account_id']);
-                    if ($account) {
-                        $account->increment('balance', $withdraw);
+                    $lockedAccount->decrement('balance', $amount);
+                    $lockedGoal->increment('current_amount', $amount);
+                } else {
+                    if ((float) $lockedGoal->current_amount < $amount) {
+                        throw new \RuntimeException('Недостаточно средств в цели.');
                     }
+
+                    $lockedGoal->decrement('current_amount', $amount);
+                    $lockedAccount->increment('balance', $amount);
                 }
-            }
 
-            $goal->is_completed = (float) $goal->current_amount >= (float) $goal->target_amount;
-            $goal->save();
-        });
+                $lockedGoal->refresh();
+                $lockedGoal->update([
+                    'is_completed' => (float) $lockedGoal->current_amount >= (float) $lockedGoal->target_amount,
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
 
-        return back()->with('success', 'Цель обновлена.');
+        $message = $validated['direction'] === 'deposit'
+            ? 'Цель пополнена.'
+            : 'Средства выведены с цели на счёт.';
+
+        return back()->with('success', $message);
     }
 
     public function destroy(Goal $goal)
     {
-        $goal->delete();
+        $deleted = false;
+
+        DB::transaction(function () use ($goal, &$deleted) {
+            $lockedGoal = Goal::where('id', $goal->id)->lockForUpdate()->firstOrFail();
+
+            if ((float) $lockedGoal->current_amount > 0) {
+                return;
+            }
+
+            $lockedGoal->delete();
+            $deleted = true;
+        });
+
+        if (!$deleted) {
+            return back()->withErrors([
+                'goal' => 'Нельзя удалить цель, пока на ней есть средства. Сначала снимите остаток на счёт.',
+            ]);
+        }
 
         return back()->with('success', 'Цель удалена.');
     }

@@ -36,12 +36,14 @@
             description: ''
         },
     
-        // Пополнение цели
+        // Пополнение / снятие с цели
         contributeGoal: {
             id: null,
             name: '',
             account_id: '{{ $defaultAccountId }}',
-            amount: ''
+            current_amount: 0,
+            amount: '',
+            direction: 'deposit'
         },
     
         // Данные выбранной транзакции для просмотра
@@ -123,11 +125,17 @@
             this.modalEditCategory = true;
         },
         openGoalContribute(goal) {
+            const rawAmount = goal?.current_amount ?? 0;
+            const parsed = Number.parseFloat(String(rawAmount).replace(',', '.'));
+            const safeAmount = Number.isFinite(parsed) ? parsed : 0;
+    
             this.contributeGoal = {
                 id: goal.id,
                 name: goal.name,
                 account_id: String(goal.account_id || '{{ $defaultAccountId }}'),
-                amount: ''
+                current_amount: safeAmount,
+                amount: '',
+                direction: 'deposit'
             };
             this.modalGoalContribute = true;
         },
@@ -232,6 +240,13 @@
                 </button>
             </div>
         </div>
+
+        @if ($errors->any())
+            <div
+                class="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm">
+                {{ $errors->first() }}
+            </div>
+        @endif
 
         <!-- 3 KPI карточки -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
@@ -353,7 +368,7 @@
                                         default => 'bg-gray-50 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-500',
                                     };
                                 @endphp
-                                <div title="{{ $day['date'] }}: {{ number_format($day['spent'], 2, '.', ' ') }} ₽"
+                                <div title="{{ $day['date'] }}: {{ number_format($day['spent'], 2, '.', ' ') }} {{ $baseCurrency ?? 'RUB' }}"
                                     class="py-2 rounded-lg text-xs transition {{ $levelClass }}">
                                     <div>{{ $day['day'] }}</div>
                                     @if ($day['spent'] > 0)
@@ -378,7 +393,7 @@
                         </div>
                         @if ($expense > 0)
                             <span class="text-xs text-gray-400 dark:text-zinc-500">Всего:
-                                {{ number_format($expense, 2, '.', ' ') }} ₽</span>
+                                {{ number_format($expense, 2, '.', ' ') }} {{ $baseCurrency ?? 'RUB' }}</span>
                         @endif
                     </div>
 
@@ -405,7 +420,7 @@
                                                 class="text-xs text-gray-400 dark:text-zinc-500">{{ $item['percent'] }}%</span>
                                             <span
                                                 class="font-semibold">{{ number_format($item['amount'], 2, '.', ' ') }}
-                                                ₽</span>
+                                                {{ $baseCurrency ?? 'RUB' }}</span>
                                         </div>
                                     </div>
                                     <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
@@ -516,11 +531,11 @@
                                     ];
                                 @endphp
                                 <div x-show="matchesTransaction({
-                                        category_id: {{ $tx->category_id ?? 'null' }},
-                                        account_id: {{ $tx->account_id }},
-                                        to_account_id: {{ $tx->to_account_id ?? 'null' }},
-                                        search_text: {{ json_encode($searchText) }}
-                                    })"
+                                    category_id: {{ $tx->category_id ?? 'null' }},
+                                    account_id: {{ $tx->account_id }},
+                                    to_account_id: {{ $tx->to_account_id ?? 'null' }},
+                                    search_text: {{ json_encode($searchText) }}
+                                })"
                                     @click="openTxDetails({{ json_encode($txPayload) }})"
                                     class="py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition">
                                     <div class="flex items-start sm:items-center gap-3 min-w-0">
@@ -649,7 +664,8 @@
                                         <span
                                             class="shrink-0 {{ $isOver ? 'text-rose-500 font-bold' : 'text-gray-500 dark:text-zinc-400' }}">
                                             {{ number_format($spent, 0, '.', ' ') }} /
-                                            {{ number_format($cat->monthly_limit, 0, '.', ' ') }} ₽
+                                            {{ number_format($cat->monthly_limit, 0, '.', ' ') }}
+                                            {{ $baseCurrency ?? 'RUB' }}
                                         </span>
                                     </div>
                                     <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
@@ -684,6 +700,7 @@
                                         $target = max(0.01, (float) $goal->target_amount);
                                         $current = (float) $goal->current_amount;
                                         $percent = min(100, round(($current / $target) * 100));
+                                        $hasFunds = $current > 0;
                                     @endphp
                                     <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-zinc-800/60 space-y-2">
                                         <div class="flex items-center justify-between gap-2">
@@ -694,31 +711,37 @@
                                             </div>
                                             <div class="flex items-center gap-1.5 shrink-0">
                                                 <button type="button"
-                                                    @click="openGoalContribute({ id: {{ $goal->id }}, name: {{ json_encode($goal->name) }}, account_id: {{ $goal->account_id ?? 'null' }} })"
+                                                    @click="openGoalContribute({ id: {{ $goal->id }}, name: {{ json_encode($goal->name) }}, account_id: {{ $goal->account_id ?? 'null' }}, current_amount: {{ (float) $goal->current_amount }} })"
                                                     class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition">
-                                                    + Внести
+                                                    Внести / Снять
                                                 </button>
                                                 <form method="POST" action="{{ route('goals.destroy', $goal) }}"
-                                                    onsubmit="return confirm('Удалить цель «{{ $goal->name }}»?')">
+                                                    @if ($hasFunds) onsubmit="return false;"
+                                                @else
+                                                    onsubmit="return confirm('Удалить цель «{{ $goal->name }}»?')" @endif>
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit"
-                                                        class="p-1 text-xs text-gray-400 hover:text-rose-500">✕</button>
+                                                    <button type="submit" @disabled($hasFunds)
+                                                        title="{{ $hasFunds ? 'Сначала снимите средства с цели' : 'Удалить цель' }}"
+                                                        class="p-1 text-xs transition {{ $hasFunds ? 'text-gray-300 dark:text-zinc-600 cursor-not-allowed' : 'text-gray-400 hover:text-rose-500' }}">✕</button>
                                                 </form>
                                             </div>
                                         </div>
 
                                         <div class="flex justify-between text-xs text-gray-500 dark:text-zinc-400">
                                             <span>{{ number_format($current, 0, '.', ' ') }} /
-                                                {{ number_format($target, 0, '.', ' ') }} ₽</span>
+                                                {{ number_format($target, 0, '.', ' ') }}
+                                                {{ $baseCurrency ?? 'RUB' }}</span>
                                             <span>{{ $percent }}%</span>
                                         </div>
 
                                         <div
                                             class="w-full h-2 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                                             <div class="h-full rounded-full transition-all duration-300"
-                                                :style="{ width: '{{ $percent }}%',
-                                                    backgroundColor: '{{ $goal->color ?? '#3b82f6' }}' }">
+                                                :style="{
+                                                    width: '{{ $percent }}%',
+                                                    backgroundColor: '{{ $goal->color ?? '#3b82f6' }}'
+                                                }">
                                             </div>
                                         </div>
                                     </div>
@@ -763,7 +786,8 @@
                                         <div
                                             class="text-[11px] {{ $isDue ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-gray-400 dark:text-zinc-500' }}">
                                             {{ $rec->next_run_date->format('d.m.Y') }} •
-                                            {{ number_format($rec->amount, 0, '.', ' ') }} ₽
+                                            {{ number_format($rec->amount, 0, '.', ' ') }}
+                                            {{ $baseCurrency ?? 'RUB' }}
                                         </div>
                                     </div>
 
@@ -1293,7 +1317,9 @@
             <div @click.away="modalGoal = false"
                 class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Новая финансовая цель</h3>
-                <form method="POST" action="{{ route('goals.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('goals.store') }}"
+                    onsubmit="if(this.dataset.submitted) return false; this.dataset.submitted = 'true'; this.querySelector('button[type=submit]').disabled = true;"
+                    class="space-y-4">
                     @csrf
                     <div>
                         <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Название</label>
@@ -1339,24 +1365,55 @@
                         <button type="button" @click="modalGoal = false"
                             class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
                         <button type="submit"
-                            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Создать</button>
+                            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium">Создать</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- Пополнение цели -->
+        <!-- Пополнение / снятие с цели -->
         <div x-show="modalGoalContribute" style="display: none;"
             class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalGoalContribute = false"
                 class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
-                <h3 class="text-lg font-bold mb-1">Пополнить цель</h3>
-                <p class="text-xs text-gray-500 dark:text-zinc-400 mb-4" x-text="contributeGoal.name"></p>
-                <form method="POST" :action="'/goals/' + contributeGoal.id + '/contribute'" class="space-y-4">
+                <h3 class="text-lg font-bold mb-1"
+                    x-text="contributeGoal.direction === 'withdraw' ? 'Снять с цели' : 'Пополнить цель'"></h3>
+                <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1" x-text="contributeGoal.name"></p>
+                <p class="text-[11px] text-gray-400 dark:text-zinc-500 mb-4"
+                    x-text="'В цели: ' + Number(contributeGoal.current_amount || 0).toFixed(2)"></p>
+
+                <form method="POST" :action="'/goals/' + contributeGoal.id + '/contribute'"
+                    onsubmit="if(this.dataset.submitted) return false; this.dataset.submitted = 'true'; this.querySelector('button[type=submit]').disabled = true;"
+                    class="space-y-4">
                     @csrf
+
+                    <input type="hidden" name="direction" :value="contributeGoal.direction">
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="contributeGoal.direction = 'deposit'"
+                            :class="contributeGoal.direction === 'deposit' ?
+                                'bg-blue-600 text-white border-blue-600' :
+                                'bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'"
+                            class="py-2 rounded-xl border text-xs sm:text-sm font-semibold transition">
+                            Внести
+                        </button>
+
+                        <button type="button" :disabled="Number(contributeGoal.current_amount || 0) <= 0"
+                            @click="if (Number(contributeGoal.current_amount || 0) > 0) contributeGoal.direction = 'withdraw'"
+                            :class="Number(contributeGoal.current_amount || 0) <= 0 ?
+                                'bg-gray-100 dark:bg-zinc-800/40 text-gray-400 dark:text-zinc-600 border-gray-200 dark:border-zinc-800 cursor-not-allowed' :
+                                (contributeGoal.direction === 'withdraw' ?
+                                    'bg-amber-600 text-white border-amber-600' :
+                                    'bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'
+                                    )"
+                            class="py-2 rounded-xl border text-xs sm:text-sm font-semibold transition">
+                            Снять
+                        </button>
+                    </div>
+
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Списать со
-                            счёта</label>
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1"
+                            x-text="contributeGoal.direction === 'withdraw' ? 'Зачислить на счёт' : 'Списать со счёта'"></label>
                         <select name="account_id" x-model="contributeGoal.account_id" required
                             class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                             @foreach ($accounts as $acc)
@@ -1365,17 +1422,23 @@
                             @endforeach
                         </select>
                     </div>
+
                     <div>
                         <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Сумма</label>
                         <input type="number" step="0.01" inputmode="decimal" name="amount"
                             x-model="contributeGoal.amount" required placeholder="0.00"
                             class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                     </div>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalGoalContribute = false"
                             class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
                         <button type="submit"
-                            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Внести</button>
+                            :class="contributeGoal.direction === 'withdraw' ?
+                                'bg-amber-600 hover:bg-amber-700' :
+                                'bg-blue-600 hover:bg-blue-700'"
+                            class="px-4 py-2 rounded-xl disabled:opacity-50 text-white text-sm font-medium transition"
+                            x-text="contributeGoal.direction === 'withdraw' ? 'Снять' : 'Внести'"></button>
                     </div>
                 </form>
             </div>
@@ -1509,4 +1572,6 @@
             }
         });
     </script>
+
+
 </x-app-layout>
