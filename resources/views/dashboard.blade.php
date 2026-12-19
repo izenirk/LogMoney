@@ -301,61 +301,6 @@
                     </div>
                 </div>
 
-                <!-- Детализация: Расход по категориям за период (с кликом для фильтрации) -->
-                <div
-                    class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
-                    <div class="flex items-center justify-between mb-4">
-                        <div>
-                            <h2 class="text-base sm:text-lg font-semibold">Расход по категориям</h2>
-                            <p class="text-[11px] text-gray-400 dark:text-zinc-500">Нажмите на категорию, чтобы
-                                отфильтровать операции</p>
-                        </div>
-                        @if ($expense > 0)
-                            <span class="text-xs text-gray-400 dark:text-zinc-500">Всего:
-                                {{ number_format($expense, 2, '.', ' ') }} ₽</span>
-                        @endif
-                    </div>
-
-                    @if ($expensesGrouped->isEmpty())
-                        <p class="text-sm text-gray-400 dark:text-zinc-500">Нет расходов за выбранный период.</p>
-                    @else
-                        <div class="space-y-2.5">
-                            @foreach ($expensesGrouped as $item)
-                                @php $catId = $item['category_id'] ?? null; @endphp
-                                <div @click="toggleCategoryFilter({{ $catId ?? 'null' }}, {{ json_encode($item['name']) }})"
-                                    class="p-2.5 -mx-2.5 rounded-xl cursor-pointer transition border"
-                                    :class="filterCategoryId === {{ $catId ?? 'null' }} ?
-                                        'bg-blue-50/80 dark:bg-blue-950/40 border-blue-500/60 ring-1 ring-blue-500/40' :
-                                        'border-transparent hover:bg-gray-50 dark:hover:bg-zinc-800/60'">
-                                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5 gap-2">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            <span class="w-2.5 h-2.5 rounded-full shrink-0"
-                                                :style="{ backgroundColor: '{{ $item['color'] }}' }"></span>
-                                            <span class="font-medium truncate">{{ $item['name'] }}</span>
-                                            <span class="text-xs text-gray-400 shrink-0">({{ $item['count'] }})</span>
-                                        </div>
-                                        <div class="flex items-center gap-2.5 shrink-0">
-                                            <span
-                                                class="text-xs text-gray-400 dark:text-zinc-500">{{ $item['percent'] }}%</span>
-                                            <span
-                                                class="font-semibold">{{ number_format($item['amount'], 2, '.', ' ') }}
-                                                ₽</span>
-                                        </div>
-                                    </div>
-                                    <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                                        <div class="h-full rounded-full transition-all duration-300"
-                                            :style="{
-                                                width: '{{ $item['percent'] }}%',
-                                                backgroundColor: '{{ $item['color'] }}'
-                                            }">
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-
                 <!-- Календарь трат (тепловая карта) -->
                 @if (isset($calendarDays))
                     @php
@@ -422,6 +367,60 @@
                     </div>
                 @endif
 
+                <!-- Детализация: Расход по категориям за период (с кликом для фильтрации) -->
+                <div
+                    class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-semibold">Расход по категориям</h2>
+                            <p class="text-[11px] text-gray-400 dark:text-zinc-500">Нажмите на категорию, чтобы
+                                отфильтровать операции</p>
+                        </div>
+                        @if ($expense > 0)
+                            <span class="text-xs text-gray-400 dark:text-zinc-500">Всего:
+                                {{ number_format($expense, 2, '.', ' ') }} ₽</span>
+                        @endif
+                    </div>
+
+                    @if ($expensesGrouped->isEmpty())
+                        <p class="text-sm text-gray-400 dark:text-zinc-500">Нет расходов за выбранный период.</p>
+                    @else
+                        <div class="space-y-2.5">
+                            @foreach ($expensesGrouped as $item)
+                                @php $catId = $item['category_id'] ?? null; @endphp
+                                <div @click="toggleCategoryFilter({{ $catId ?? 'null' }}, {{ json_encode($item['name']) }})"
+                                    class="p-2.5 -mx-2.5 rounded-xl cursor-pointer transition border"
+                                    :class="filterCategoryId === {{ $catId ?? 'null' }} ?
+                                        'bg-blue-50/80 dark:bg-blue-950/40 border-blue-500/60 ring-1 ring-blue-500/40' :
+                                        'border-transparent hover:bg-gray-50 dark:hover:bg-zinc-800/60'">
+                                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5 gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="w-2.5 h-2.5 rounded-full shrink-0"
+                                                :style="{ backgroundColor: '{{ $item['color'] }}' }"></span>
+                                            <span class="font-medium truncate">{{ $item['name'] }}</span>
+                                            <span class="text-xs text-gray-400 shrink-0">({{ $item['count'] }})</span>
+                                        </div>
+                                        <div class="flex items-center gap-2.5 shrink-0">
+                                            <span
+                                                class="text-xs text-gray-400 dark:text-zinc-500">{{ $item['percent'] }}%</span>
+                                            <span
+                                                class="font-semibold">{{ number_format($item['amount'], 2, '.', ' ') }}
+                                                ₽</span>
+                                        </div>
+                                    </div>
+                                    <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300"
+                                            :style="{
+                                                width: '{{ $item['percent'] }}%',
+                                                backgroundColor: '{{ $item['color'] }}'
+                                            }">
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
 
                 <!-- Таблица транзакций с живым поиском, фильтрацией по клику, просмотром деталей и экспортом CSV -->
                 <div
