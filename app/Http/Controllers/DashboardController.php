@@ -13,7 +13,7 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $period = $request->get('period', 'month'); // week, month, year, custom_month
-        $selectedMonth = $request->get('month', Carbon::now()->format('Y-m')); // например: 2026-12
+        $selectedMonth = $request->get('month', Carbon::now()->format('Y-m'));
 
         if ($period === 'custom_month' && preg_match('/^\d{4}-\d{2}$/', $selectedMonth)) {
             $startDate = Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth();
@@ -27,19 +27,21 @@ class DashboardController extends Controller
             };
         }
 
-        $accounts = Account::all();
+        $accounts = Account::orderByDesc('is_default')->orderBy('id')->get();
+        $defaultAccountId = $accounts->firstWhere('is_default', true)?->id ?? $accounts->first()?->id;
         $totalBalance = $accounts->sum('balance');
 
-        // Транзакции строго в границах выбранного периода (от $startDate до $endDate)
+        // Транзакции за выбранный период
         $transactions = Transaction::with(['category', 'account'])
             ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
             ->orderByDesc('date')
+            ->orderByDesc('id')
             ->get();
 
         $income = $transactions->where('type', 'income')->sum('amount');
         $expense = $transactions->where('type', 'expense')->sum('amount');
 
-        // Лимиты по категориям (за выбранный месяц, либо за текущий)
+        // Лимиты по категориям
         $limitDate = $period === 'custom_month' ? $startDate : Carbon::now();
 
         $categoriesWithLimits = Category::where('type', 'expense')
@@ -51,14 +53,46 @@ class DashboardController extends Controller
             }], 'amount')
             ->get();
 
-        // Данные для круговой диаграммы расходов
-        $expensesByCategory = $transactions->where('type', 'expense')
-            ->groupBy('category.name');
+        // Данные для круговой диаграммы расходов и сводки "Расход по категориям"
+        $expensesGrouped = $transactions->where('type', 'expense')
+            ->groupBy('category_id')
+            ->map(function ($items) use ($expense) {
+                $cat = $items->first()->category;
+                $sum = $items->sum('amount');
+                return [
+                    'name' => $cat->name,
+                    'color' => $cat->color ?? '#3b82f6',
+                    'amount' => $sum,
+                    'count' => $items->count(),
+                    'percent' => $expense > 0 ? round(($sum / $expense) * 100, 1) : 0,
+                ];
+            })
+            ->sortByDesc('amount')
+            ->values();
 
-        $chartLabels = $expensesByCategory->keys()->values();
-        $chartValues = $expensesByCategory->map(fn($items) => $items->sum('amount'))->values();
-        $chartColors = $expensesByCategory->map(fn($items) => $items->first()->category->color ?? '#3b82f6')->values();
-        // Данные для столбчатого графика
+        $chartLabels = $expensesGrouped->pluck('name');
+        $chartValues = $expensesGrouped->pluck('amount');
+        $chartColors = $expensesGrouped->pluck('color');
+
+        // Данные для круговой диаграммы доходов
+        $incomesGrouped = $transactions->where('type', 'income')
+            ->groupBy('category_id')
+            ->map(function ($items) {
+                $cat = $items->first()->category;
+                return [
+                    'name' => $cat->name,
+                    'color' => $cat->color ?? '#10b981',
+                    'amount' => $items->sum('amount'),
+                ];
+            })
+            ->sortByDesc('amount')
+            ->values();
+
+        $incomeChartLabels = $incomesGrouped->pluck('name');
+        $incomeChartValues = $incomesGrouped->pluck('amount');
+        $incomeChartColors = $incomesGrouped->pluck('color');
+
+        // Данные для столбчатого графика за год
         $targetYear = $period === 'custom_month' ? $startDate->year : Carbon::now()->year;
         $yearlyTransactions = Transaction::whereYear('date', $targetYear)->get();
 
@@ -76,15 +110,20 @@ class DashboardController extends Controller
 
         return view('dashboard', compact(
             'accounts',
+            'defaultAccountId',
             'categories',
             'totalBalance',
             'income',
             'expense',
             'transactions',
             'categoriesWithLimits',
+            'expensesGrouped',
             'chartLabels',
             'chartValues',
             'chartColors',
+            'incomeChartLabels',
+            'incomeChartValues',
+            'incomeChartColors',
             'period',
             'selectedMonth',
             'barLabels',

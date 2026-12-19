@@ -9,7 +9,11 @@ class Account extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['name', 'balance', 'currency'];
+    protected $fillable = ['name', 'balance', 'currency', 'is_default'];
+
+    protected $casts = [
+        'is_default' => 'boolean',
+    ];
 
     public function transactions()
     {

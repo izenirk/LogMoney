@@ -17,6 +17,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::put('/{account}', 'update')->name('update');
+        Route::patch('/{account}/default', 'setDefault')->name('default'); // Счет по умолчанию
         Route::delete('/{account}', 'destroy')->name('destroy');
     });
 

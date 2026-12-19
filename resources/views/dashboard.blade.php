@@ -4,10 +4,40 @@
         modalAccount: false, 
         modalCategory: false, 
         modalTransfer: false, 
-        modalEditLimit: false,
+        modalEditCategory: false,
+        modalTxDetails: false,
+        
+        // Поля редактирования категории
         editCatId: null,
         editCatName: '',
-        editCatLimit: ''
+        editCatType: 'expense',
+        editCatColor: '#3b82f6',
+        editCatLimit: '',
+
+        // Данные выбранной транзакции для просмотра
+        selectedTx: {
+            id: null,
+            category: '',
+            color: '#3b82f6',
+            type: 'expense',
+            amount: '',
+            account: '',
+            date: '',
+            created_at: '',
+            description: ''
+        },
+        openTxDetails(tx) {
+            this.selectedTx = tx;
+            this.modalTxDetails = true;
+        },
+        openEditCategory(cat) {
+            this.editCatId = cat.id;
+            this.editCatName = cat.name;
+            this.editCatType = cat.type;
+            this.editCatColor = cat.color || '#3b82f6';
+            this.editCatLimit = cat.monthly_limit || '';
+            this.modalEditCategory = true;
+        }
     }">
         
         <!-- Верхняя панель управления -->
@@ -74,10 +104,10 @@
         <!-- Основная сетка дашборда -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            <!-- Левая часть (на десктопе 8 колонок): 2 Графика + Таблица операций -->
+            <!-- Левая часть (на десктопе 8 колонок): Графики + Расход по категориям + Таблица операций -->
             <div class="lg:col-span-8 space-y-6">
                 
-                <!-- 2 графика -->
+                <!-- 2 круговые диаграммы: Структура расходов и Структура доходов -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                     <!-- Круговая диаграмма расходов -->
                     <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
@@ -93,19 +123,72 @@
                         @endif
                     </div>
 
-                    <!-- Столбчатый график по месяцам -->
+                    <!-- Круговая диаграмма доходов -->
                     <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
-                        <h2 class="text-base sm:text-lg font-semibold mb-4">Динамика за {{ $targetYear }} год</h2>
-                        <div class="h-52 sm:h-60 relative">
-                            <canvas id="yearlyChart"></canvas>
-                        </div>
+                        <h2 class="text-base sm:text-lg font-semibold mb-4">Структура доходов</h2>
+                        @if($incomeChartValues->isEmpty())
+                            <div class="h-52 sm:h-60 flex items-center justify-center text-gray-400 dark:text-zinc-500 text-sm text-center">
+                                Нет доходов за выбранный период
+                            </div>
+                        @else
+                            <div class="h-52 sm:h-60 relative">
+                                <canvas id="incomesChart"></canvas>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
-                <!-- Таблица транзакций с живым поиском и экспортом CSV -->
+                <!-- Столбчатый график по месяцам на всю ширину левой колонки -->
+                <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
+                    <h2 class="text-base sm:text-lg font-semibold mb-4">Динамика за {{ $targetYear }} год</h2>
+                    <div class="h-52 sm:h-60 relative">
+                        <canvas id="yearlyChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Детализация: Расход по категориям за период -->
+                <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-semibold">Расход по категориям</h2>
+                        @if($expense > 0)
+                            <span class="text-xs text-gray-400 dark:text-zinc-500">Всего: {{ number_format($expense, 2, '.', ' ') }} ₽</span>
+                        @endif
+                    </div>
+
+                    @if($expensesGrouped->isEmpty())
+                        <p class="text-sm text-gray-400 dark:text-zinc-500">Нет расходов за выбранный период.</p>
+                    @else
+                        <div class="space-y-3.5">
+                            @foreach($expensesGrouped as $item)
+                                <div>
+                                    <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5 gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $item['color'] }}"></span>
+                                            <span class="font-medium truncate">{{ $item['name'] }}</span>
+                                            <span class="text-xs text-gray-400 dark:text-zinc-500 shrink-0">({{ $item['count'] }})</span>
+                                        </div>
+                                        <div class="flex items-center gap-2.5 shrink-0">
+                                            <span class="text-xs text-gray-400 dark:text-zinc-500">{{ $item['percent'] }}%</span>
+                                            <span class="font-semibold">{{ number_format($item['amount'], 2, '.', ' ') }} ₽</span>
+                                        </div>
+                                    </div>
+                                    <div class="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300" 
+                                             style="width: {{ $item['percent'] }}%; background-color: {{ $item['color'] }}"></div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <!-- Таблица транзакций с живым поиском, кликом для деталей и экспортом CSV -->
                 <div x-data="{ search: '' }" class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
-                        <h2 class="text-base sm:text-lg font-semibold">Операции за период</h2>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-semibold">Операции за период</h2>
+                            <p class="text-[11px] text-gray-400 dark:text-zinc-500">Нажмите на операцию, чтобы посмотреть детали</p>
+                        </div>
                         
                         <div class="flex items-center gap-2 w-full sm:w-auto">
                             <input type="text" x-model="search" placeholder="Поиск..." 
@@ -125,9 +208,21 @@
                             @foreach($transactions as $tx)
                                 @php
                                     $searchText = mb_strtolower($tx->category->name . ' ' . ($tx->description ?? '') . ' ' . $tx->account->name);
+                                    $txPayload = [
+                                        'id' => $tx->id,
+                                        'category' => $tx->category->name,
+                                        'color' => $tx->category->color,
+                                        'type' => $tx->type,
+                                        'amount' => ($tx->type === 'income' ? '+' : '-') . number_format($tx->amount, 2, '.', ' ') . ' ' . $tx->account->currency,
+                                        'account' => $tx->account->name,
+                                        'date' => $tx->date->format('d.m.Y'),
+                                        'created_at' => $tx->created_at ? $tx->created_at->format('d.m.Y H:i') : '',
+                                        'description' => $tx->description ?? '',
+                                    ];
                                 @endphp
                                 <div x-show="search === '' || {{ json_encode($searchText) }}.includes(search.toLowerCase())"
-                                     class="py-3.5 flex items-center justify-between gap-3">
+                                     @click="openTxDetails({{ json_encode($txPayload) }})"
+                                     class="py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition">
                                     <div class="flex items-start sm:items-center gap-3 min-w-0">
                                         <span class="w-3 h-3 rounded-full shrink-0 mt-1 sm:mt-0" style="background-color: {{ $tx->category->color }}"></span>
                                         <div class="min-w-0">
@@ -142,7 +237,7 @@
                                         <span class="font-semibold text-xs sm:text-sm whitespace-nowrap {{ $tx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-zinc-100' }}">
                                             {{ $tx->type === 'income' ? '+' : '-' }}{{ number_format($tx->amount, 2, '.', ' ') }} ₽
                                         </span>
-                                        <form method="POST" action="{{ route('transactions.destroy', $tx) }}" onsubmit="return confirm('Удалить операцию? Баланс пересчитается.')">
+                                        <form method="POST" action="{{ route('transactions.destroy', $tx) }}" @click.stop onsubmit="return confirm('Удалить операцию? Баланс пересчитается.')">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="p-1 text-xs text-gray-400 hover:text-rose-500">✕</button>
@@ -158,7 +253,7 @@
             <!-- Правая часть (на десктопе 4 колонки): Счета, Лимиты и Все категории -->
             <div class="lg:col-span-4 space-y-6">
                 
-                <!-- Счета -->
+                <!-- Счета с выбором счета по умолчанию -->
                 <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-base sm:text-lg font-semibold mb-4">Мои счета</h2>
                     @if($accounts->isEmpty())
@@ -166,13 +261,31 @@
                     @else
                         <div class="space-y-3">
                             @foreach($accounts as $acc)
-                                <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-zinc-800/60 flex items-center justify-between gap-2">
+                                <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-zinc-800/60 flex items-center justify-between gap-2 {{ $acc->is_default ? 'ring-1 ring-blue-500/40' : '' }}">
                                     <div class="min-w-0">
-                                        <div class="font-medium text-sm truncate">{{ $acc->name }}</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-medium text-sm truncate">{{ $acc->name }}</span>
+                                            @if($acc->is_default)
+                                                <span class="px-1.5 py-0.5 text-[10px] font-medium rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 shrink-0">
+                                                    Основной
+                                                </span>
+                                            @endif
+                                        </div>
                                         <div class="text-xs text-gray-400">{{ $acc->currency }}</div>
                                     </div>
-                                    <div class="flex items-center gap-2.5 shrink-0">
+                                    <div class="flex items-center gap-2 shrink-0">
                                         <span class="font-bold text-sm whitespace-nowrap">{{ number_format($acc->balance, 2, '.', ' ') }}</span>
+                                        
+                                        @if(!$acc->is_default)
+                                            <form method="POST" action="{{ route('accounts.default', $acc) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="p-1 text-xs text-gray-400 hover:text-amber-500 transition" title="Сделать счетом по умолчанию">☆</button>
+                                            </form>
+                                        @else
+                                            <span class="p-1 text-xs text-amber-500" title="Счет по умолчанию">★</span>
+                                        @endif
+
                                         <form method="POST" action="{{ route('accounts.destroy', $acc) }}" onsubmit="return confirm('Удалить счет и все его операции?')">
                                             @csrf
                                             @method('DELETE')
@@ -189,7 +302,7 @@
                 <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-base sm:text-lg font-semibold mb-4">Лимиты на месяц</h2>
                     @if($categoriesWithLimits->isEmpty())
-                        <p class="text-sm text-gray-400 dark:text-zinc-500">Лимиты не заданы. Укажите лимит при создании категории расходов.</p>
+                        <p class="text-sm text-gray-400 dark:text-zinc-500">Лимиты не заданы. Укажите лимит при создании или редактировании категории расходов.</p>
                     @else
                         <div class="space-y-4">
                             @foreach($categoriesWithLimits as $cat)
@@ -203,8 +316,8 @@
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span class="font-medium truncate">{{ $cat->name }}</span>
                                             <button type="button" 
-                                                    @click="editCatId = {{ $cat->id }}; editCatName = {{ json_encode($cat->name) }}; editCatLimit = '{{ $cat->monthly_limit }}'; modalEditLimit = true"
-                                                    class="p-1 text-gray-400 hover:text-blue-500 transition shrink-0" title="Изменить лимит">
+                                                    @click="openEditCategory({ id: {{ $cat->id }}, name: {{ json_encode($cat->name) }}, type: '{{ $cat->type }}', color: '{{ $cat->color }}', monthly_limit: '{{ $cat->monthly_limit }}' })"
+                                                    class="p-1 text-gray-400 hover:text-blue-500 transition shrink-0" title="Редактировать категорию">
                                                 ✎
                                             </button>
                                         </div>
@@ -222,7 +335,7 @@
                     @endif
                 </div>
 
-                <!-- Все категории (для редактирования лимита или удаления) -->
+                <!-- Все категории (редактирование названия, цвета, лимита и удаление) -->
                 <div class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-base sm:text-lg font-semibold mb-4">Мои категории</h2>
                     @if($categories->isEmpty())
@@ -235,13 +348,11 @@
                                     <span class="font-medium truncate">{{ $cat->name }}</span>
                                     <span class="text-gray-400 shrink-0">({{ $cat->type === 'income' ? '+' : '-' }})</span>
                                     
-                                    @if($cat->type === 'expense')
-                                        <button type="button" 
-                                                @click="editCatId = {{ $cat->id }}; editCatName = {{ json_encode($cat->name) }}; editCatLimit = '{{ $cat->monthly_limit ?? '' }}'; modalEditLimit = true"
-                                                class="text-gray-400 hover:text-blue-500 ml-1 shrink-0" title="Задать/изменить лимит">
-                                            ✎
-                                        </button>
-                                    @endif
+                                    <button type="button" 
+                                            @click="openEditCategory({ id: {{ $cat->id }}, name: {{ json_encode($cat->name) }}, type: '{{ $cat->type }}', color: '{{ $cat->color }}', monthly_limit: '{{ $cat->monthly_limit ?? '' }}' })"
+                                            class="text-gray-400 hover:text-blue-500 ml-1 shrink-0" title="Редактировать категорию">
+                                        ✎
+                                    </button>
 
                                     <form method="POST" action="{{ route('categories.destroy', $cat) }}" 
                                           onsubmit="return confirm('Удалить категорию «{{ $cat->name }}»? Все операции в ней также удалятся, а балансы пересчитаются.')" 
@@ -259,8 +370,66 @@
             </div>
         </div>
 
+        <!-- МОДАЛЬНОЕ ОКНО: Детали операции -->
+        <div x-show="modalTxDetails" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div @click.away="modalTxDetails = false" class="bg-white dark:bg-zinc-900 w-full max-w-md p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold">Детали операции</h3>
+                    <button type="button" @click="modalTxDetails = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 text-lg">✕</button>
+                </div>
 
-        <!-- Новая операция -->
+                <div class="space-y-4">
+                    <div class="p-4 rounded-xl bg-gray-50 dark:bg-zinc-800/70 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="'background-color: ' + selectedTx.color"></span>
+                            <span class="font-semibold text-base truncate" x-text="selectedTx.category"></span>
+                        </div>
+                        <span class="text-lg font-bold whitespace-nowrap" 
+                              :class="selectedTx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                              x-text="selectedTx.amount"></span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+                        <div class="p-3 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="text-gray-400 dark:text-zinc-500 text-xs mb-0.5">Тип операции</div>
+                            <div class="font-medium" x-text="selectedTx.type === 'income' ? 'Доход' : 'Расход'"></div>
+                        </div>
+                        <div class="p-3 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="text-gray-400 dark:text-zinc-500 text-xs mb-0.5">Счет</div>
+                            <div class="font-medium truncate" x-text="selectedTx.account"></div>
+                        </div>
+                        <div class="p-3 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="text-gray-400 dark:text-zinc-500 text-xs mb-0.5">Дата операции</div>
+                            <div class="font-medium" x-text="selectedTx.date"></div>
+                        </div>
+                        <div class="p-3 rounded-xl border border-gray-100 dark:border-zinc-800">
+                            <div class="text-gray-400 dark:text-zinc-500 text-xs mb-0.5">Добавлено в систему</div>
+                            <div class="font-medium" x-text="selectedTx.created_at || '—'"></div>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-gray-100 dark:border-zinc-800 text-xs sm:text-sm">
+                        <div class="text-gray-400 dark:text-zinc-500 text-xs mb-1">Комментарий</div>
+                        <div class="text-gray-700 dark:text-zinc-300 break-words" x-text="selectedTx.description || 'Без комментария'"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <form method="POST" :action="'/transactions/' + selectedTx.id" onsubmit="return confirm('Удалить операцию? Баланс пересчитается.')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs sm:text-sm font-medium transition">
+                                Удалить операцию
+                            </button>
+                        </form>
+                        <button type="button" @click="modalTxDetails = false" class="px-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-medium transition">
+                            Закрыть
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- МОДАЛЬНОЕ ОКНО: Новая операция (со счетом по умолчанию) -->
         <div x-show="modalTransaction" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalTransaction = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Новая операция</h3>
@@ -272,7 +441,9 @@
                         <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Счет</label>
                         <select name="account_id" required class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                             @foreach($accounts as $acc)
-                                <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $acc->balance }} {{ $acc->currency }})</option>
+                                <option value="{{ $acc->id }}" {{ $acc->id === $defaultAccountId ? 'selected' : '' }}>
+                                    {{ $acc->name }} ({{ $acc->balance }} {{ $acc->currency }}){{ $acc->is_default ? ' ★' : '' }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -321,7 +492,7 @@
             </div>
         </div>
 
-        <!-- Создать счет -->
+        <!-- МОДАЛЬНОЕ ОКНО: Создать счет -->
         <div x-show="modalAccount" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalAccount = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Создать счет</h3>
@@ -343,6 +514,12 @@
                             <input type="text" name="currency" value="RUB" maxlength="3" required class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm uppercase">
                         </div>
                     </div>
+                    <div>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" name="is_default" value="1" class="rounded border-gray-300 dark:border-zinc-700 text-blue-600 dark:bg-zinc-800">
+                            <span class="ms-2 text-xs text-gray-600 dark:text-zinc-400">Использовать как счет по умолчанию</span>
+                        </label>
+                    </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalAccount = false" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
                         <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium">Создать</button>
@@ -351,7 +528,7 @@
             </div>
         </div>
 
-        <!-- Новая категория -->
+        <!-- МОДАЛЬНОЕ ОКНО: Новая категория -->
         <div x-show="modalCategory" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalCategory = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Новая категория</h3>
@@ -389,7 +566,7 @@
             </div>
         </div>
 
-        <!-- Перевод между счетами -->
+        <!-- МОДАЛЬНОЕ ОКНО: Перевод между счетами -->
         <div x-show="modalTransfer" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalTransfer = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
                 <h3 class="text-lg font-bold mb-4">Перевод между счетами</h3>
@@ -401,7 +578,9 @@
                         <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Откуда списать</label>
                         <select name="from_account_id" required class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                             @foreach($accounts as $acc)
-                                <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $acc->balance }} {{ $acc->currency }})</option>
+                                <option value="{{ $acc->id }}" {{ $acc->id === $defaultAccountId ? 'selected' : '' }}>
+                                    {{ $acc->name }} ({{ $acc->balance }} {{ $acc->currency }})
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -425,22 +604,33 @@
             </div>
         </div>
 
-        <!-- Редактирование лимита категории -->
-        <div x-show="modalEditLimit" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div @click.away="modalEditLimit = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
-                <h3 class="text-lg font-bold mb-4">Лимит для «<span x-text="editCatName"></span>»</h3>
+        <!-- МОДАЛЬНОЕ ОКНО: Полноценное редактирование категории (название, цвет, лимит) -->
+        <div x-show="modalEditCategory" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div @click.away="modalEditCategory = false" class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
+                <h3 class="text-lg font-bold mb-4">Редактировать категорию</h3>
                 <form method="POST" :action="'/categories/' + editCatId" 
                       onsubmit="if(this.dataset.submitted) return false; this.dataset.submitted = 'true'; this.querySelector('button[type=submit]').disabled = true;" 
                       class="space-y-4">
                     @csrf
                     @method('PUT')
-                    <input type="hidden" name="name" :value="editCatName">
+                    
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Новый месячный лимит (оставьте пустым, чтобы убрать)</label>
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Наименование</label>
+                        <input type="text" name="name" x-model="editCatName" required class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Цвет</label>
+                        <input type="color" name="color" x-model="editCatColor" class="w-full h-10 rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 cursor-pointer">
+                    </div>
+
+                    <div x-show="editCatType === 'expense'">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Месячный лимит (оставьте пустым, чтобы убрать)</label>
                         <input type="number" step="0.01" inputmode="decimal" name="monthly_limit" x-model="editCatLimit" placeholder="Например: 20000" class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                     </div>
+
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalEditLimit = false" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
+                        <button type="button" @click="modalEditCategory = false" class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
                         <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium">Сохранить</button>
                     </div>
                 </form>
@@ -451,10 +641,25 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            const doughnutOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#9ca3af',
+                            boxWidth: 12,
+                            font: { size: 11 }
+                        }
+                    }
+                }
+            };
+
             // 1. Круговой график структуры расходов
-            const ctxDoughnut = document.getElementById('expensesChart');
-            if (ctxDoughnut) {
-                new Chart(ctxDoughnut, {
+            const ctxExpenses = document.getElementById('expensesChart');
+            if (ctxExpenses) {
+                new Chart(ctxExpenses, {
                     type: 'doughnut',
                     data: {
                         labels: @json($chartLabels),
@@ -464,24 +669,28 @@
                             borderWidth: 0
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: {
-                                    color: '#9ca3af',
-                                    boxWidth: 12,
-                                    font: { size: 11 }
-                                }
-                            }
-                        }
-                    }
+                    options: doughnutOptions
                 });
             }
 
-            // 2. Столбчатый график динамики за 12 месяцев
+            // 2. Круговой график структуры доходов
+            const ctxIncomes = document.getElementById('incomesChart');
+            if (ctxIncomes) {
+                new Chart(ctxIncomes, {
+                    type: 'doughnut',
+                    data: {
+                        labels: @json($incomeChartLabels),
+                        datasets: [{
+                            data: @json($incomeChartValues),
+                            backgroundColor: @json($incomeChartColors),
+                            borderWidth: 0
+                        }]
+                    },
+                    options: doughnutOptions
+                });
+            }
+
+            // 3. Столбчатый график динамики за 12 месяцев
             const ctxBar = document.getElementById('yearlyChart');
             if (ctxBar) {
                 new Chart(ctxBar, {
