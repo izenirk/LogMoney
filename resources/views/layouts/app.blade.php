@@ -41,22 +41,13 @@
             </a>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                <!-- Быстрое добавление операции из шапки -->
-                @if(request()->routeIs('dashboard'))
-                    <button type="button"
-                            onclick="window.dispatchEvent(new CustomEvent('open-new-transaction'))"
-                            class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition whitespace-nowrap flex items-center gap-1"
-                            title="Новая операция (клавиша N)">
-                        <span>+</span>
-                        <span class="hidden sm:inline">Операция</span>
-                    </button>
-                @else
-                    <a href="{{ route('dashboard', ['action' => 'new']) }}"
-                       class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition whitespace-nowrap flex items-center gap-1">
-                        <span>+</span>
-                        <span class="hidden sm:inline">Операция</span>
-                    </a>
-                @endif
+                
+                 <!-- Ссылка на регулярные платежи -->
+                <a href="{{ route('recurring.index') }}" 
+                   class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('recurring.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
+                    <span>↻</span>
+                    <span class="hidden sm:inline ms-1">Подписки</span>
+                </a>
 
                 <!-- Переключатель темы -->
                 <button onclick="toggleTheme()" class="px-2.5 py-1.5 sm:p-2 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-medium transition whitespace-nowrap">
