@@ -574,35 +574,42 @@ export function dashboardPage(config = {}) {
                 .map(l => l.trim())
                 .filter(Boolean);
 
-            const extractAmountFromLine = (line) => {
+            // Строгий поиск суммы с точкой или запятой (не путаем индексы и номера отделений с ценой)
+            const extractStrictAmount = (line) => {
                 const cleaned = line
                     .replace(/(\d)[оОoO]/g, '$10')
                     .replace(/[оОoO](\d)/g, '0$1')
                     .replace(/([.,])[оОoO]{2}\b/g, '$100');
 
-                const m = cleaned.match(/(\d[\d\s]{0,9})[.,\s](\d{2})(?!\d)/);
-                if (!m) return null;
-
-                const intPart = m[1].replace(/\s+/g, '');
-                const fracPart = m[2];
-                const val = parseFloat(`${intPart}.${fracPart}`);
-                return (Number.isFinite(val) && val > 0 && val < 10000000) ? val.toFixed(2) : null;
+                const matches = [...cleaned.matchAll(/(?:^|[^\d.])(\d{1,7}(?:\s?\d{3})*)[.,](\d{2})(?!\d)/g)];
+                let best = null;
+                for (const m of matches) {
+                    const intPart = m[1].replace(/\s+/g, '');
+                    const fracPart = m[2];
+                    const val = parseFloat(`${intPart}.${fracPart}`);
+                    if (Number.isFinite(val) && val > 0 && val < 10000000) {
+                        if (!best || val > parseFloat(best)) {
+                            best = val.toFixed(2);
+                        }
+                    }
+                }
+                return best;
             };
 
-            // 1. Поиск итоговой суммы
+            // 1. Поиск итоговой суммы (идем снизу вверх, так как ИТОГ всегда в нижней половине чека)
             let amount = null;
-            const totalKeywordRegex = /(?:итог[о]?|всего|к\s*оплате|сумма|наличными|безналичными|total|sum)/i;
+            const totalKeywordRegex = /(?:итого\s*к\s*оплате|к\s*оплате|итог[о]?|всего|наличными|безналичными|total|sum)/i;
 
-            for (let i = 0; i < lines.length; i++) {
+            for (let i = lines.length - 1; i >= 0; i--) {
                 if (totalKeywordRegex.test(lines[i])) {
                     const afterKeyword = lines[i].replace(totalKeywordRegex, '');
-                    const foundSameLine = extractAmountFromLine(afterKeyword);
+                    const foundSameLine = extractStrictAmount(afterKeyword);
                     if (foundSameLine) {
                         amount = foundSameLine;
                         break;
                     }
                     if (i + 1 < lines.length) {
-                        const foundNextLine = extractAmountFromLine(lines[i + 1]);
+                        const foundNextLine = extractStrictAmount(lines[i + 1]);
                         if (foundNextLine) {
                             amount = foundNextLine;
                             break;
@@ -611,11 +618,16 @@ export function dashboardPage(config = {}) {
                 }
             }
 
-            // Фолбэк: максимальная сумма по всему чеку
+            // Фолбэк: берем максимальную сумму с копейками, исключая верхние 3 строки шапки (индекс, касса)
             if (!amount) {
                 let maxVal = 0;
-                for (const line of lines) {
-                    const candidate = extractAmountFromLine(line);
+                const bodyLines = lines.length > 4 ? lines.slice(3) : lines;
+                for (const line of bodyLines) {
+                    // Пропускаем строки с техническими реквизитами ФНС
+                    if (/(?:индекс|касса|ккт|фн|фд|фп|инн|квитанция|лицевой)/i.test(line)) {
+                        continue;
+                    }
+                    const candidate = extractStrictAmount(line);
                     if (candidate && parseFloat(candidate) > maxVal) {
                         maxVal = parseFloat(candidate);
                     }
@@ -659,7 +671,7 @@ export function dashboardPage(config = {}) {
             return { amount, date, merchant };
         },
 
-                 guessCategoryId(text) {
+        guessCategoryId(text) {
             const select = this.$refs.newTxCategory;
             if (!select) return null;
 
@@ -717,7 +729,7 @@ export function dashboardPage(config = {}) {
 
             return bestOption ? bestOption.id : null;
         }
-       
+
 
     };
 }
