@@ -45,6 +45,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', 'store')->name('store');
         Route::post('/transfer', 'transfer')->name('transfer');
         Route::get('/export', 'export')->name('export');
+        Route::get('/{transaction}/receipt', 'receipt')->name('receipt');
+        Route::delete('/{transaction}/receipt', 'destroyReceipt')->name('receipt.destroy');
         Route::put('/{transaction}', 'update')->name('update');
         Route::delete('/{transaction}', 'destroy')->name('destroy');
     });

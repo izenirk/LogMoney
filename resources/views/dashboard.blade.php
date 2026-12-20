@@ -1,194 +1,10 @@
 <x-app-layout>
-    <div x-data="{
-        modalTransaction: false,
-        modalEditTransaction: false,
-        modalAccount: false,
-        modalCategory: false,
-        modalTransfer: false,
-        modalEditCategory: false,
-        modalTxDetails: false,
-        modalGoal: false,
-        modalGoalContribute: false,
-    
-        // Фильтры ленты операций
-        search: '',
-        filterCategoryId: null,
-        filterCategoryName: '',
-        filterAccountId: null,
-        filterAccountName: '',
-    
-        // Поля редактирования категории
-        editCatId: null,
-        editCatName: '',
-        editCatType: 'expense',
-        editCatColor: '#3b82f6',
-        editCatLimit: '',
-    
-        // Форма редактирования операции
-        editTx: {
-            id: null,
-            type: 'expense',
-            account_id: '',
-            to_account_id: '',
-            category_id: '',
-            amount: '',
-            date: '',
-            description: ''
-        },
-    
-        // Пополнение / снятие с цели
-        contributeGoal: {
-            id: null,
-            name: '',
-            account_id: '{{ $defaultAccountId }}',
-            current_amount: 0,
-            amount: '',
-            direction: 'deposit'
-        },
-    
-        // Данные выбранной транзакции для просмотра
-        selectedTx: {
-            id: null,
-            category: '',
-            color: '#3b82f6',
-            type: 'expense',
-            amount: '',
-            raw_amount: '',
-            account: '',
-            account_id: null,
-            to_account_id: null,
-            category_id: null,
-            date: '',
-            raw_date: '',
-            created_at: '',
-            description: ''
-        },
-        openNewTransaction() {
-            this.modalTransaction = true;
-            this.$nextTick(() => {
-                if (this.$refs.newTxAmount) {
-                    this.$refs.newTxAmount.focus();
-                }
-            });
-        },
-        handleHotkeys(e) {
-            const tag = e.target.tagName;
-            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.target.isContentEditable) {
-                if (e.key === 'Escape') {
-                    e.target.blur();
-                }
-                return;
-            }
-    
-            if (e.key === 'Escape') {
-                this.modalTransaction = false;
-                this.modalEditTransaction = false;
-                this.modalAccount = false;
-                this.modalCategory = false;
-                this.modalTransfer = false;
-                this.modalEditCategory = false;
-                this.modalTxDetails = false;
-                this.modalGoal = false;
-                this.modalGoalContribute = false;
-                return;
-            }
-    
-            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key.toLowerCase() === 'n' || e.key.toLowerCase() === 'т')) {
-                e.preventDefault();
-                this.openNewTransaction();
-            }
-        },
-        openTxDetails(tx) {
-            this.selectedTx = tx;
-            this.modalTxDetails = true;
-        },
-        openEditTx() {
-            this.editTx = {
-                id: this.selectedTx.id,
-                type: this.selectedTx.type,
-                account_id: String(this.selectedTx.account_id || ''),
-                to_account_id: String(this.selectedTx.to_account_id || ''),
-                category_id: String(this.selectedTx.category_id || ''),
-                amount: this.selectedTx.raw_amount || '',
-                date: this.selectedTx.raw_date || '',
-                description: this.selectedTx.description || ''
-            };
-            this.modalTxDetails = false;
-            this.modalEditTransaction = true;
-        },
-        openEditCategory(cat) {
-            this.editCatId = cat.id;
-            this.editCatName = cat.name;
-            this.editCatType = cat.type;
-            this.editCatColor = cat.color || '#3b82f6';
-            this.editCatLimit = cat.monthly_limit || '';
-            this.modalEditCategory = true;
-        },
-        openGoalContribute(goal) {
-            const rawAmount = goal?.current_amount ?? 0;
-            const parsed = Number.parseFloat(String(rawAmount).replace(',', '.'));
-            const safeAmount = Number.isFinite(parsed) ? parsed : 0;
-    
-            this.contributeGoal = {
-                id: goal.id,
-                name: goal.name,
-                account_id: String(goal.account_id || '{{ $defaultAccountId }}'),
-                current_amount: safeAmount,
-                amount: '',
-                direction: 'deposit'
-            };
-            this.modalGoalContribute = true;
-        },
-        toggleCategoryFilter(id, name) {
-            if (!id) return;
-            if (this.filterCategoryId === id) {
-                this.filterCategoryId = null;
-                this.filterCategoryName = '';
-            } else {
-                this.filterCategoryId = id;
-                this.filterCategoryName = name;
-            }
-        },
-        toggleAccountFilter(id, name) {
-            if (!id) return;
-            if (this.filterAccountId === id) {
-                this.filterAccountId = null;
-                this.filterAccountName = '';
-            } else {
-                this.filterAccountId = id;
-                this.filterAccountName = name;
-            }
-        },
-        resetFilters() {
-            this.filterCategoryId = null;
-            this.filterCategoryName = '';
-            this.filterAccountId = null;
-            this.filterAccountName = '';
-            this.search = '';
-        },
-        matchesTransaction(tx) {
-            if (this.filterCategoryId !== null && Number(tx.category_id) !== Number(this.filterCategoryId)) {
-                return false;
-            }
-            if (this.filterAccountId !== null) {
-                const fromMatch = Number(tx.account_id) === Number(this.filterAccountId);
-                const toMatch = tx.to_account_id !== null && Number(tx.to_account_id) === Number(this.filterAccountId);
-                if (!fromMatch && !toMatch) {
-                    return false;
-                }
-            }
-            if (this.search.trim() !== '') {
-                const q = this.search.toLowerCase();
-                if (!String(tx.search_text || '').includes(q)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-    }" x-init="if (new URLSearchParams(window.location.search).get('action') === 'new') {
-        openNewTransaction();
-        window.history.replaceState({}, '', '{{ route('dashboard') }}');
-    }" @open-new-transaction.window="openNewTransaction()"
+    <div x-data="window.dashboardPage({
+            defaultAccountId: '{{ $defaultAccountId }}',
+            dashboardUrl: '{{ route('dashboard') }}'
+        })"
+        x-init="initDashboard()"
+        @open-new-transaction.window="openNewTransaction()"
         @keydown.window="handleHotkeys($event)">
 
         <!-- Верхняя панель управления -->
@@ -234,7 +50,7 @@
                     class="px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:border-blue-500 text-xs sm:text-sm font-medium transition text-center">
                     ⇄ Перевод
                 </button>
-                <button type="button" @click="modalTransaction = true"
+                <button type="button" @click="openNewTransaction()"
                     class="px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition text-center">
                     + Операция
                 </button>
@@ -437,7 +253,7 @@
                     @endif
                 </div>
 
-                <!-- Таблица транзакций с живым поиском, фильтрацией по клику, просмотром деталей и экспортом CSV -->
+                <!-- Таблица транзакций -->
                 <div
                     class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
@@ -513,6 +329,10 @@
                                     $searchText = mb_strtolower(
                                         $titleText . ' ' . ($tx->description ?? '') . ' ' . $accountLabel,
                                     );
+                                    $hasReceipt = !empty($tx->receipt_path);
+                                    $receiptUrl = $hasReceipt ? route('transactions.receipt', $tx) : '';
+                                    $receiptIsPdf = $hasReceipt && str_ends_with(strtolower($tx->receipt_path), '.pdf');
+
                                     $txPayload = [
                                         'id' => $tx->id,
                                         'category' => $titleText,
@@ -528,6 +348,9 @@
                                         'raw_date' => $tx->date->format('Y-m-d'),
                                         'created_at' => $tx->created_at ? $tx->created_at->format('d.m.Y H:i') : '',
                                         'description' => $tx->description ?? '',
+                                        'has_receipt' => $hasReceipt,
+                                        'receipt_url' => $receiptUrl,
+                                        'receipt_is_pdf' => $receiptIsPdf,
                                     ];
                                 @endphp
                                 <div x-show="matchesTransaction({
@@ -545,6 +368,13 @@
                                             <div class="font-medium text-sm truncate">{{ $titleText }}</div>
                                             <div class="text-xs text-gray-400 dark:text-zinc-500 break-words">
                                                 {{ $accountLabel }} • {{ $tx->date->format('d.m.Y') }}
+                                                @if ($hasReceipt)
+                                                    <span
+                                                        class="inline-flex items-center px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 text-[10px] font-medium ml-1"
+                                                        title="Прикреплен чек">
+                                                        🧾 Чек
+                                                    </span>
+                                                @endif
                                                 @if ($tx->description)
                                                     — {{ $tx->description }}
                                                 @endif
@@ -573,10 +403,10 @@
                 </div>
             </div>
 
-            <!-- Правая часть (на десктопе 4 колонки): Счета, Цели, Лимиты, Регулярные платежи, Категории -->
+            <!-- Правая часть (на десктопе 4 колонки): Счета, Лимиты, Цели, Регулярные платежи, Категории -->
             <div class="lg:col-span-4 space-y-6">
 
-                <!-- Счета с выбором счета по умолчанию и фильтрацией по клику -->
+                <!-- Счета -->
                 <div
                     class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-base sm:text-lg font-semibold mb-4">Мои счета</h2>
@@ -635,7 +465,7 @@
                     @endif
                 </div>
 
-                <!-- Месячные лимиты с кнопкой редактирования категории -->
+                <!-- Месячные лимиты -->
                 <div
                     class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
                     <h2 class="text-base sm:text-lg font-semibold mb-4">Лимиты на месяц</h2>
@@ -678,7 +508,7 @@
                     @endif
                 </div>
 
-                <!-- Финансовые цели (копилки) -->
+                <!-- Финансовые цели -->
                 @if (isset($goals))
                     <div
                         class="bg-white dark:bg-zinc-900 p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800">
@@ -717,7 +547,7 @@
                                                 </button>
                                                 <form method="POST" action="{{ route('goals.destroy', $goal) }}"
                                                     @if ($hasFunds) onsubmit="return false;"
-                                                @else
+                                                    @else
                                                     onsubmit="return confirm('Удалить цель «{{ $goal->name }}»?')" @endif>
                                                     @csrf
                                                     @method('DELETE')
@@ -902,6 +732,42 @@
                             x-text="selectedTx.description || 'Без комментария'"></div>
                     </div>
 
+                    <template x-if="selectedTx.has_receipt">
+                        <div class="p-3.5 rounded-xl border border-gray-100 dark:border-zinc-800 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-400 dark:text-zinc-500">Прикрепленный чек</span>
+                                <div class="flex items-center gap-2">
+                                    <a :href="selectedTx.receipt_url" target="_blank"
+                                        class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
+                                        Открыть в новой вкладке ↗
+                                    </a>
+                                    <form method="POST" :action="'/transactions/' + selectedTx.id + '/receipt'"
+                                        onsubmit="return confirm('Удалить прикрепленный чек?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-xs text-rose-500 hover:underline">
+                                            Удалить чек
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <template x-if="!selectedTx.receipt_is_pdf">
+                                <a :href="selectedTx.receipt_url" target="_blank" class="block">
+                                    <img :src="selectedTx.receipt_url" alt="Чек операции"
+                                        class="max-h-56 w-auto rounded-xl border border-gray-200 dark:border-zinc-700 object-contain">
+                                </a>
+                            </template>
+
+                            <template x-if="selectedTx.receipt_is_pdf">
+                                <a :href="selectedTx.receipt_url" target="_blank"
+                                    class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-xs font-medium">
+                                    📄 Открыть PDF-чек
+                                </a>
+                            </template>
+                        </div>
+                    </template>
+
                     <div class="flex items-center justify-between gap-2 pt-2">
                         <form method="POST" :action="'/transactions/' + selectedTx.id"
                             onsubmit="return confirm('Удалить операцию? Баланс пересчитается.')">
@@ -1028,11 +894,110 @@
             class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <div @click.away="modalTransaction = false"
                 class="bg-white dark:bg-zinc-900 w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-xl">
-                <h3 class="text-lg font-bold mb-4">Новая операция</h3>
-                <form method="POST" action="{{ route('transactions.store') }}"
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold">Новая операция</h3>
+                    <button type="button" @click="modalTransaction = false; resetReceiptScanner()"
+                        class="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 text-lg">✕</button>
+                </div>
+
+                <form method="POST" action="{{ route('transactions.store') }}" enctype="multipart/form-data"
                     onsubmit="if(this.dataset.submitted) return false; this.dataset.submitted = 'true'; this.querySelector('button[type=submit]').disabled = true;"
                     class="space-y-4">
                     @csrf
+
+                    <!-- Блок сканирования, автообрезки и ручного кропа чека -->
+                    <div
+                        class="p-3.5 rounded-xl bg-gray-50 dark:bg-zinc-800/70 border border-dashed border-gray-300 dark:border-zinc-700 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-gray-600 dark:text-zinc-300">Чек
+                                (автозаполнение)</span>
+                            <div class="flex items-center gap-1.5">
+                                <label
+                                    class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition">
+                                    Скан / Фото
+                                    <input type="file" name="receipt" x-ref="receiptInput"
+                                        accept="image/*,.pdf,application/pdf" capture="environment"
+                                        @change="handleReceiptFile($event)" class="hidden">
+                                </label>
+
+                                <!-- Кнопка ручной обрезки -->
+                                <button type="button"
+                                    x-show="receiptScanner.originalFile && !receiptScanner.cropping && !receiptScanner.scanning"
+                                    @click="openManualCrop()"
+                                    class="px-2.5 py-1.5 rounded-lg bg-gray-200 dark:bg-zinc-700 hover:bg-blue-600 hover:text-white text-xs font-medium transition"
+                                    title="Поправить границы чека вручную">
+                                    Обрезать
+                                </button>
+
+                                <!-- Сброс чека -->
+                                <button type="button" x-show="receiptScanner.previewUrl || receiptScanner.status"
+                                    @click="resetReceiptScanner()"
+                                    class="px-2 py-1.5 rounded-lg bg-gray-200 dark:bg-zinc-700 text-xs text-gray-600 dark:text-zinc-300 hover:text-rose-500"
+                                    title="Убрать чек">
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Прогресс распознавания -->
+                        <div x-show="receiptScanner.scanning" class="space-y-1">
+                            <div class="flex justify-between text-[11px] text-blue-600 dark:text-blue-400">
+                                <span x-text="receiptScanner.status"></span>
+                                <span x-text="receiptScanner.progress + '%'"></span>
+                            </div>
+                            <div class="w-full h-1.5 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+                                <div class="h-full bg-blue-600 transition-all duration-200"
+                                    :style="{ width: receiptScanner.progress + '%' }"></div>
+                            </div>
+                        </div>
+
+                        <!-- Статус после сканирования -->
+                        <p x-show="!receiptScanner.scanning && !receiptScanner.cropping && receiptScanner.status"
+                            class="text-[11px] text-emerald-600 dark:text-emerald-400" x-text="receiptScanner.status">
+                        </p>
+
+                        <!-- Режим поворота и ручной обрезки (Cropper.js) -->
+                        <div x-show="receiptScanner.cropping" class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-gray-500 dark:text-zinc-400">Поверните и выделите чек</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" @click="rotateCropper(-90)"
+                                        class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-zinc-700 hover:bg-blue-600 hover:text-white text-xs font-medium transition"
+                                        title="Повернуть влево на 90°">
+                                        ↺ −90°
+                                    </button>
+                                    <button type="button" @click="rotateCropper(90)"
+                                        class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-zinc-700 hover:bg-blue-600 hover:text-white text-xs font-medium transition"
+                                        title="Повернуть вправо на 90°">
+                                        ↻ +90°
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="max-h-72 overflow-hidden rounded-xl bg-black/90">
+                                <img x-ref="cropperImage" :src="receiptScanner.previewUrl" alt="Обрезка чека"
+                                    class="block max-w-full">
+                            </div>
+
+                            <div class="flex items-center justify-end gap-1.5">
+                                <button type="button" @click="cancelManualCrop()"
+                                    class="px-3 py-1.5 rounded-lg bg-gray-200 dark:bg-zinc-700 text-xs font-medium">
+                                    Без обрезки
+                                </button>
+                                <button type="button" @click="applyManualCrop()"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                                    Готово и распознать
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Миниатюра итогового (обрезанного) чека -->
+                        <template x-if="receiptScanner.previewUrl && !receiptScanner.cropping">
+                            <img :src="receiptScanner.previewUrl" alt="Предпросмотр чека"
+                                class="max-h-40 w-auto rounded-lg border border-gray-200 dark:border-zinc-700 object-contain">
+                        </template>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Счет</label>
                         <select name="account_id" required
@@ -1049,7 +1014,7 @@
                     <div>
                         <label
                             class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Категория</label>
-                        <select name="category_id" required
+                        <select name="category_id" x-ref="newTxCategory" required
                             class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                             @foreach ($categories as $cat)
                                 <option value="{{ $cat->id }}">{{ $cat->name }}
@@ -1084,21 +1049,22 @@
                                         class="px-1.5 py-0.5 text-[10px] rounded bg-gray-100 dark:bg-zinc-800 hover:bg-blue-600 hover:text-white transition">Вчера</button>
                                 </div>
                             </div>
-                            <input type="date" name="date" x-model="selectedDate" max="{{ date('Y-m-d') }}"
-                                required
+                            <input type="date" name="date" x-ref="newTxDate" x-model="selectedDate"
+                                max="{{ date('Y-m-d') }}" required
                                 class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm dark:[color-scheme:dark]">
                         </div>
                     </div>
                     <div>
                         <label
                             class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Комментарий</label>
-                        <input type="text" name="description" placeholder="Необязательно"
+                        <input type="text" name="description" x-ref="newTxDescription"
+                            placeholder="Необязательно"
                             class="w-full rounded-xl bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-sm">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalTransaction = false"
+                        <button type="button" @click="modalTransaction = false; resetReceiptScanner()"
                             class="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-zinc-300">Отмена</button>
-                        <button type="submit"
+                        <button type="submit" :disabled="receiptScanner.scanning || receiptScanner.cropping"
                             class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium">Сохранить</button>
                     </div>
                 </form>
@@ -1405,7 +1371,7 @@
                                 (contributeGoal.direction === 'withdraw' ?
                                     'bg-amber-600 text-white border-amber-600' :
                                     'bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700'
-                                    )"
+                                )"
                             class="py-2 rounded-xl border text-xs sm:text-sm font-semibold transition">
                             Снять
                         </button>
@@ -1459,6 +1425,10 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            if (typeof window.Chart === 'undefined') {
+                return;
+            }
+
             const doughnutOptions = {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -1478,7 +1448,7 @@
 
             const ctxExpenses = document.getElementById('expensesChart');
             if (ctxExpenses) {
-                new Chart(ctxExpenses, {
+                new window.Chart(ctxExpenses, {
                     type: 'doughnut',
                     data: {
                         labels: @json($chartLabels),
@@ -1494,7 +1464,7 @@
 
             const ctxIncomes = document.getElementById('incomesChart');
             if (ctxIncomes) {
-                new Chart(ctxIncomes, {
+                new window.Chart(ctxIncomes, {
                     type: 'doughnut',
                     data: {
                         labels: @json($incomeChartLabels),
@@ -1510,7 +1480,7 @@
 
             const ctxBar = document.getElementById('yearlyChart');
             if (ctxBar) {
-                new Chart(ctxBar, {
+                new window.Chart(ctxBar, {
                     type: 'bar',
                     data: {
                         labels: @json($barLabels),
@@ -1572,9 +1542,4 @@
             }
         });
     </script>
-
-
 </x-app-layout>
-
-
-

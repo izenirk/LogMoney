@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class TransactionController extends Controller
 {
@@ -15,7 +16,7 @@ class TransactionController extends Controller
         $transactions = Transaction::with(['account', 'toAccount', 'category'])
             ->orderByDesc('date')
             ->paginate(20);
-            
+
         $accounts = Account::all();
         $categories = Category::all();
 
@@ -25,71 +26,115 @@ class TransactionController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'account_id' => 'required|exists:accounts,id',
+            'account_id'  => 'required|exists:accounts,id',
             'category_id' => 'required|exists:categories,id',
-            'amount' => 'required|numeric|min:0.01',
-            'date' => 'required|date',
+            'amount'      => 'required|numeric|min:0.01',
+            'date'        => 'required|date',
             'description' => 'nullable|string|max:255',
+            'receipt'     => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
         ]);
 
         $account = Account::findOrFail($validated['account_id']);
         $category = Category::findOrFail($validated['category_id']);
 
         $validated['type'] = $category->type;
+        unset($validated['receipt']);
 
-        DB::transaction(function () use ($validated, $account) {
-            Transaction::create($validated);
+        if ($request->hasFile('receipt')) {
+            $validated['receipt_path'] = $request->file('receipt')->store(
+                'receipts/' . $request->user()->id,
+                'local'
+            );
+        }
 
-            if ($validated['type'] === 'income') {
-                $account->increment('balance', $validated['amount']);
-            } else {
-                $account->decrement('balance', $validated['amount']);
+        try {
+            DB::transaction(function () use ($validated, $account) {
+                Transaction::create($validated);
+
+                if ($validated['type'] === 'income') {
+                    $account->increment('balance', $validated['amount']);
+                } else {
+                    $account->decrement('balance', $validated['amount']);
+                }
+            });
+        } catch (\Throwable $e) {
+            if (!empty($validated['receipt_path'])) {
+                Storage::disk('local')->delete($validated['receipt_path']);
             }
-        });
+            throw $e;
+        }
 
         return back()->with('success', 'Транзакция проведена');
     }
 
-public function update(Request $request, Transaction $transaction)
+
+    public function update(Request $request, Transaction $transaction)
     {
         if ($transaction->type === 'transfer') {
             $validated = $request->validate([
-                'account_id'    => 'required|exists:accounts,id|different:to_account_id',
-                'to_account_id' => 'required|exists:accounts,id',
-                'amount'        => 'required|numeric|min:0.01',
-                'date'          => 'required|date',
-                'description'   => 'nullable|string|max:255',
-            ], [
-                'account_id.different' => 'Выберите два разных счета для перевода.',
+                'account_id'     => 'required|exists:accounts,id',
+                'category_id'    => 'required|exists:categories,id',
+                'amount'         => 'required|numeric|min:0.01',
+                'date'           => 'required|date',
+                'description'    => 'nullable|string|max:255',
+                'receipt'        => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+                'remove_receipt' => 'nullable|boolean',
             ]);
 
-            $newFromAccount = Account::findOrFail($validated['account_id']);
-            $newToAccount = Account::findOrFail($validated['to_account_id']);
+            $newAccount = Account::findOrFail($validated['account_id']);
+            $newCategory = Category::findOrFail($validated['category_id']);
+            $newType = $newCategory->type;
 
-            DB::transaction(function () use ($transaction, $validated, $newFromAccount, $newToAccount) {
-                // Откатываем старый перевод
-                if ($transaction->account) {
-                    $transaction->account->increment('balance', $transaction->amount);
-                }
-                if ($transaction->toAccount) {
-                    $transaction->toAccount->decrement('balance', $transaction->amount);
+            $oldReceiptPath = $transaction->receipt_path;
+            $newReceiptPath = $oldReceiptPath;
+
+            if ($request->boolean('remove_receipt')) {
+                $newReceiptPath = null;
+            }
+
+            if ($request->hasFile('receipt')) {
+                $newReceiptPath = $request->file('receipt')->store(
+                    'receipts/' . $request->user()->id,
+                    'local'
+                );
+            }
+
+            DB::transaction(function () use ($transaction, $validated, $newAccount, $newType, $newReceiptPath) {
+                // Откатываем влияние старой операции на старый счет
+                $oldAccount = $transaction->account;
+                if ($oldAccount) {
+                    if ($transaction->type === 'income') {
+                        $oldAccount->decrement('balance', $transaction->amount);
+                    } else {
+                        $oldAccount->increment('balance', $transaction->amount);
+                    }
                 }
 
-                // Обновляем запись
+                // Обновляем поля транзакции
                 $transaction->update([
-                    'account_id'    => $newFromAccount->id,
-                    'to_account_id' => $newToAccount->id,
-                    'amount'        => $validated['amount'],
-                    'date'          => $validated['date'],
-                    'description'   => $validated['description'] ?? null,
+                    'account_id'   => $newAccount->id,
+                    'category_id'  => $validated['category_id'],
+                    'type'         => $newType,
+                    'amount'       => $validated['amount'],
+                    'date'         => $validated['date'],
+                    'description'  => $validated['description'] ?? null,
+                    'receipt_path' => $newReceiptPath,
                 ]);
 
-                // Применяем новый перевод к актуальным моделям счетов
-                $newFromAccount->fresh()->decrement('balance', $validated['amount']);
-                $newToAccount->fresh()->increment('balance', $validated['amount']);
+                // Применяем новую сумму к актуальному балансу выбранного счета
+                $freshNewAccount = $newAccount->fresh();
+                if ($newType === 'income') {
+                    $freshNewAccount->increment('balance', $validated['amount']);
+                } else {
+                    $freshNewAccount->decrement('balance', $validated['amount']);
+                }
             });
 
-            return back()->with('success', 'Перевод обновлен, балансы счетов пересчитаны');
+            if ($oldReceiptPath && $oldReceiptPath !== $newReceiptPath) {
+                Storage::disk('local')->delete($oldReceiptPath);
+            }
+
+            return back()->with('success', 'Операция обновлена, баланс пересчитан');
         }
 
         $validated = $request->validate([
@@ -139,6 +184,8 @@ public function update(Request $request, Transaction $transaction)
 
     public function destroy(Transaction $transaction)
     {
+        $receiptPath = $transaction->receipt_path;
+
         DB::transaction(function () use ($transaction) {
             if ($transaction->type === 'transfer') {
                 $fromAccount = $transaction->account;
@@ -162,6 +209,10 @@ public function update(Request $request, Transaction $transaction)
 
             $transaction->delete();
         });
+
+        if ($receiptPath) {
+            Storage::disk('local')->delete($receiptPath);
+        }
 
         return back()->with('success', 'Операция отменена, баланс пересчитан');
     }
@@ -241,5 +292,26 @@ public function update(Request $request, Transaction $transaction)
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    // Просмотр прикрепленного чека (только для владельца транзакции)
+    public function receipt(Transaction $transaction)
+    {
+        if (!$transaction->receipt_path || !Storage::disk('local')->exists($transaction->receipt_path)) {
+            abort(404, 'Чек не найден');
+        }
+
+        return Storage::disk('local')->response($transaction->receipt_path);
+    }
+
+    // Удаление прикрепленного чека без удаления операции
+    public function destroyReceipt(Transaction $transaction)
+    {
+        if ($transaction->receipt_path) {
+            Storage::disk('local')->delete($transaction->receipt_path);
+            $transaction->update(['receipt_path' => null]);
+        }
+
+        return back()->with('success', 'Чек удален');
     }
 }
