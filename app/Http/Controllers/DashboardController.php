@@ -23,7 +23,7 @@ class DashboardController extends Controller
         } else {
             $endDate = Carbon::now()->endOfDay();
             $startDate = match ($period) {
-                'week' => Carbon::now()->startOfWeek(),
+                'week' => Carbon::now()->startOfWeek(Carbon::MONDAY),
                 'year' => Carbon::now()->startOfYear(),
                 default => Carbon::now()->startOfMonth(),
             };
@@ -133,9 +133,10 @@ class DashboardController extends Controller
             ->get();
 
         // карта расходов за выбранный месяц
-        $monthStart = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth();
+        $monthStart = Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
         $daysInMonth = $monthStart->daysInMonth;
+        $leadingEmptyDays = $monthStart->dayOfWeekIso - 1;
 
         $monthExpenses = \App\Models\Transaction::where('type', 'expense')
             ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
@@ -197,7 +198,8 @@ class DashboardController extends Controller
             'monthStart',
             'maxDailyExpense',
             'calendarDays',
-            'goals'
+            'goals',
+            'leadingEmptyDays'
         ));
     }
 }

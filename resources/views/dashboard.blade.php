@@ -1,10 +1,8 @@
 <x-app-layout>
     <div x-data="window.dashboardPage({
-            defaultAccountId: '{{ $defaultAccountId }}',
-            dashboardUrl: '{{ route('dashboard') }}'
-        })"
-        x-init="initDashboard()"
-        @open-new-transaction.window="openNewTransaction()"
+        defaultAccountId: '{{ $defaultAccountId }}',
+        dashboardUrl: '{{ route('dashboard') }}'
+    })" x-init="initDashboard()" @open-new-transaction.window="openNewTransaction()"
         @keydown.window="handleHotkeys($event)">
 
         <!-- Верхняя панель управления -->
@@ -173,7 +171,25 @@
                             </div>
                         </div>
 
+                        <!-- Заголовки дней недели (Пн — Вс) -->
+                        <div
+                            class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-gray-400 dark:text-zinc-500 mb-1.5">
+                            <div>Пн</div>
+                            <div>Вт</div>
+                            <div>Ср</div>
+                            <div>Чт</div>
+                            <div>Пт</div>
+                            <div class="text-rose-400 dark:text-rose-400/80">Сб</div>
+                            <div class="text-rose-400 dark:text-rose-400/80">Вс</div>
+                        </div>
+
                         <div class="grid grid-cols-7 gap-1.5 text-center">
+                            {{-- Пустые ячейки до первого дня месяца --}}
+                            @for ($i = 0; $i < ($leadingEmptyDays ?? $monthStart->dayOfWeekIso - 1); $i++)
+                                <div class="py-2 rounded-lg bg-transparent"></div>
+                            @endfor
+
+                            {{-- Дни месяца --}}
                             @foreach ($calendarDays as $day)
                                 @php
                                     $levelClass = match ($day['level']) {
@@ -959,7 +975,8 @@
                         <!-- Режим поворота и ручной обрезки (Cropper.js) -->
                         <div x-show="receiptScanner.cropping" class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-gray-500 dark:text-zinc-400">Поверните и выделите чек</span>
+                                <span class="text-[11px] text-gray-500 dark:text-zinc-400">Поверните и выделите
+                                    чек</span>
                                 <div class="flex items-center gap-1.5">
                                     <button type="button" @click="rotateCropper(-90)"
                                         class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-zinc-700 hover:bg-blue-600 hover:text-white text-xs font-medium transition"
