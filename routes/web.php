@@ -8,6 +8,8 @@ use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\RecurringTransactionController;
 use App\Http\Controllers\GoalController;
+use App\Http\Controllers\BankConnectionController;
+use App\Http\Controllers\BankWebhookController;
 
 Route::middleware(['auth', 'verified'])->group(function () {
 
@@ -74,6 +76,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/backup', 'exportJson')->name('backup.export');
         Route::post('/backup/restore', 'importJson')->name('backup.restore');
     });
+
+    // Взаимодействие с банками
+    Route::controller(BankConnectionController::class)->prefix('banks')->name('banks.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('/{bankConnection}/sync', 'sync')->name('sync');
+        Route::patch('/{bankConnection}/toggle', 'toggle')->name('toggle');
+        Route::delete('/{bankConnection}', 'destroy')->name('destroy');
+    });
 });
+
+Route::post('/webhooks/bank/{connection}', [BankWebhookController::class, 'handle'])
+    ->name('webhooks.bank');
 
 require __DIR__ . '/auth.php';

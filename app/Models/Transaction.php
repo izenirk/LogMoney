@@ -9,8 +9,9 @@ class Transaction extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = [
+     protected $fillable = [
         'account_id',
+        'bank_connection_id',
         'to_account_id',
         'category_id',
         'type',
@@ -18,6 +19,7 @@ class Transaction extends Model
         'date',
         'description',
         'receipt_path',
+        'external_id',
     ];
 
     protected $casts = [

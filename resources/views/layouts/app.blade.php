@@ -50,6 +50,12 @@
 
             <div class="flex items-center gap-2 sm:gap-3">
 
+                <a href="{{ route('banks.index') }}"
+                    class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('banks.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
+                    <span>🏦</span>
+                    <span class="hidden sm:inline ms-1">Банки</span>
+                </a>
+                
                 <!-- Ссылка на регулярные платежи -->
                 <a href="{{ route('recurring.index') }}"
                     class="px-2.5 py-1.5 sm:p-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap {{ request()->routeIs('recurring.*') ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700' }}">
