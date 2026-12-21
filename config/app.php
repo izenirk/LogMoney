@@ -66,7 +66,7 @@ return [
     */
 
     'timezone' => env('APP_TIMEZONE', 'Asia/Irkutsk'),
-
+    'force_https' => env('FORCE_HTTPS', false),
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
