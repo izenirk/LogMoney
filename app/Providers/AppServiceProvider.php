@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Services\BankSync\BankSyncService;
 use App\Services\BankSync\CategoryMatcherService;
 use App\Services\BankSync\Drivers\GenericJsonDriver;
-use App\Services\BankSync\Drivers\TochkaDriver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 
@@ -20,7 +19,6 @@ class AppServiceProvider extends ServiceProvider
             return new BankSyncService(
                 categoryMatcher: $app->make(CategoryMatcherService::class),
                 drivers: [
-                    'tochka'       => new TochkaDriver(),
                     'generic_json' => new GenericJsonDriver(),
                 ]
             );
