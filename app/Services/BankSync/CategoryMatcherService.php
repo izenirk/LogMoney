@@ -7,17 +7,7 @@ use Illuminate\Support\Collection;
 
 class CategoryMatcherService
 {
-    private array $rules = [
-        ['keywords' => ['пятерочка', 'магнит', 'перекресток', 'вкусвилл', 'лента', 'ашан', 'дикси', 'самокат', 'лавка', 'продукт'], 'category' => ['продукт', 'еда', 'супермаркет']],
-        ['keywords' => ['кофе', 'кафе', 'ресторан', 'вкусно и точка', 'ростикс', 'kfc', 'бургер', 'пицц', 'додо', 'столовая'], 'category' => ['кафе', 'ресторан', 'кофе', 'общепит', 'столов']],
-        ['keywords' => ['яндекс такси', 'uber', 'такси', 'метро', 'тройка', 'подорожник', 'автобус', 'ржд'], 'category' => ['такси', 'транспорт', 'проезд']],
-        ['keywords' => ['азс', 'лукойл', 'газпромнефть', 'роснефть', 'бензин', 'топливо'], 'category' => ['бензин', 'топливо', 'авто', 'транспорт']],
-        ['keywords' => ['аптека', 'ригла', 'горздрав', 'инвитро', 'гемотест', 'клиника', 'стоматолог'], 'category' => ['аптек', 'здоров', 'медиц']],
-        ['keywords' => ['ozon', 'озон', 'wildberries', 'вайлдберриз', 'яндекс маркет', 'мегамаркет'], 'category' => ['озон', 'вайлдберриз', 'маркетплейс', 'покупки']],
-        ['keywords' => ['мтс', 'мегафон', 'билайн', 'теле2', 'tele2', 'ростелеком', 'интернет'], 'category' => ['связь', 'интернет', 'телефон']],
-        ['keywords' => ['жкх', 'энергосбыт', 'водоканал', 'квартплата', 'иркц', 'еирц'], 'category' => ['жкх', 'коммунал', 'дом']],
-        ['keywords' => ['зарплата', 'аванс', 'зачисление заработной платы'], 'category' => ['зарплат', 'доход', 'работа']],
-    ];
+    private static ?array $cachedRules = null;
 
     public function matchCategoryId(int $userId, string $type, string $description, ?string $mcc = null): ?int
     {
@@ -33,18 +23,25 @@ class CategoryMatcherService
 
         $text = mb_strtolower(str_replace('ё', 'е', $description));
 
-        foreach ($this->rules as $rule) {
+        foreach ($this->getRules() as $rule) {
+            $keywords = $rule['receiptKeywords'] ?? $rule['keywords'] ?? [];
+            $categoryKeywords = $rule['categoryKeywords'] ?? $rule['category'] ?? [];
+
             $matchedKeyword = false;
-            foreach ($rule['keywords'] as $kw) {
-                if (str_contains($text, $kw)) {
+            foreach ($keywords as $kw) {
+                $normalizedKw = mb_strtolower(str_replace('ё', 'е', (string) $kw));
+                if ($normalizedKw !== '' && str_contains($text, $normalizedKw)) {
                     $matchedKeyword = true;
                     break;
                 }
             }
 
             if ($matchedKeyword) {
-                foreach ($rule['category'] as $catKw) {
-                    $found = $categories->first(fn(Category $c) => str_contains(mb_strtolower($c->name), $catKw));
+                foreach ($categoryKeywords as $catKw) {
+                    $normalizedCatKw = mb_strtolower(str_replace('ё', 'е', (string) $catKw));
+                    $found = $categories->first(
+                        fn(Category $c) => str_contains(mb_strtolower(str_replace('ё', 'е', $c->name)), $normalizedCatKw)
+                    );
                     if ($found) {
                         return $found->id;
                     }
@@ -58,5 +55,21 @@ class CategoryMatcherService
         });
 
         return ($fallback ?? $categories->first())->id;
+    }
+
+    private function getRules(): array
+    {
+        if (self::$cachedRules !== null) {
+            return self::$cachedRules;
+        }
+
+        $path = resource_path('data/category-rules.json');
+        if (!file_exists($path)) {
+            return self::$cachedRules = [];
+        }
+
+        $decoded = json_decode((string) file_get_contents($path), true);
+
+        return self::$cachedRules = is_array($decoded) ? $decoded : [];
     }
 }
